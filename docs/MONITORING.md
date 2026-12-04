@@ -36,8 +36,12 @@ TCP/6514 probe. A MAAS-controller probe timed out. Connectivity was restored
 later that day. North32 negotiated TLS 1.2 with
 `ECDHE-RSA-AES256-GCM-SHA384` under the selected policy, and rsyslog established
 its forwarding connection. A new `check=transport`, `status=test` event was
-submitted with ID `northrack-transport-20261204T224417Z`. Collector-side receipt
-and parsing still require confirmation.
+submitted with ID `northrack-transport-20261204T224417Z`. The operator confirmed
+the collector received that exact event, including its intact JSON payload.
+End-to-end TLS syslog delivery is accepted. Monitoring-field extraction,
+alert rules, missing-report detection and recovery behavior remain acceptance
+tests for the configured cluster. Recurring checks are enabled after the
+expected Gluster volumes and peer topology are configured.
 
 ## Acceptance scenarios
 
@@ -52,5 +56,5 @@ and parsing still require confirmation.
   heartbeat alert, and no false recovery.
 - Verify a decreasing heal backlog is distinguished from a stalled backlog.
 
-Live integration is pending receiver delivery acceptance, created cluster topology,
+Live health integration is pending alert processing, created cluster topology,
 and a successful test of the active statedump parser on the deployed Gluster build.

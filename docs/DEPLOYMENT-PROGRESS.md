@@ -19,6 +19,7 @@ under the existing, upgraded self-hosted Engine. Workload migration is separate.
 - [ ] Deploy north31 and north35 using the accepted shared release.
 - [ ] Enroll the new hosts and configure their Gluster storage explicitly.
 - [ ] Validate disposable VM storage, migration, restart and Engine HA.
+- [x] Verify end-to-end TLS syslog transport to the selected collector.
 - [ ] Integrate and test TLS syslog health, disconnect/heal and recovery alerts.
 
 ## Deployment contract
@@ -44,7 +45,7 @@ Engine VMs must be isolated from production hosts, storage, fencing and DNS.
 Monitoring uses TLS syslog, one-minute reports and missing-report detection
 after three minutes. The receiver is `10.10.40.48:6514`, with encryption-only
 TLS, certificate validation disabled and no client certificate. Alert routing
-and receiver delivery acceptance remain pending. Recovery requires observed
+remain pending. Receiver delivery is confirmed. Recovery requires observed
 healthy peers, bricks, heal connections and backlog status.
 
 ## Evidence from December 4
@@ -86,6 +87,8 @@ on the modernization branch pending live integration acceptance.
 The monitoring implementation and parser tests are prepared for the later
 cluster integration. The TLS forwarder is configured on north32. Collector
 connectivity was restored and a TLS 1.2 handshake and established rsyslog
-connection were verified; receiver-side receipt and parsing remain pending.
+connection were verified. The operator confirmed receipt of transport event
+`northrack-transport-20261204T224417Z` with its JSON payload intact. Alert
+processing and live cluster fault/recovery acceptance remain pending.
 The cluster health timer is not enabled before topology acceptance. See
 `docs/MONITORING.md` and `docs/ENGINE-UPGRADE.md` for the remaining gates.
