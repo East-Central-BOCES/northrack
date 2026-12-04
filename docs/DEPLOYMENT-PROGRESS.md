@@ -42,8 +42,9 @@ Do not select 4.5.7 while relying on unsupported EL8 host coexistence. Restored
 Engine VMs must be isolated from production hosts, storage, fencing and DNS.
 
 Monitoring uses TLS syslog, one-minute reports and missing-report detection
-after three minutes. Receiver address/port, trust chain, mutual TLS requirements
-and alert routing are pending operator input. Recovery requires observed
+after three minutes. The receiver is `10.10.40.48:6514`, with encryption-only
+TLS, certificate validation disabled and no client certificate. Alert routing
+and receiver delivery acceptance remain pending. Recovery requires observed
 healthy peers, bricks, heal connections and backlog status.
 
 ## Evidence from December 4
@@ -83,5 +84,7 @@ pins that accepted code revision. The separate monitoring additions remain
 on the modernization branch pending live integration acceptance.
 
 The monitoring implementation and parser tests are prepared for the later
-cluster integration. They are not activated on production hosts. See
+cluster integration. The TLS forwarder is configured on north32, but its
+gateway reports the collector unreachable; receiver delivery is pending.
+The cluster health timer is not enabled before topology acceptance. See
 `docs/MONITORING.md` and `docs/ENGINE-UPGRADE.md` for the remaining gates.

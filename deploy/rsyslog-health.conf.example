@@ -1,12 +1,10 @@
-# Supply the receiver name, port, CA file and permitted TLS identity before use.
+# Operator-selected encryption-only TLS forwarding to the infrastructure collector.
 # Install the verified rsyslog-openssl package and validate with rsyslogd -N1.
 if $programname == 'northrack-health' then {
     action(type="omfwd"
-           target="RECEIVER_FQDN" port="RECEIVER_PORT" protocol="tcp"
+           target="10.10.40.48" port="6514" protocol="tcp"
            StreamDriver="ossl" StreamDriverMode="1"
-           StreamDriver.CAFile="/etc/pki/northrack/monitoring-ca.pem"
-           StreamDriverAuthMode="x509/name"
-           StreamDriverPermittedPeers="RECEIVER_TLS_NAME"
+           StreamDriverAuthMode="anon"
            template="RSYSLOG_SyslogProtocol23Format"
            queue.type="LinkedList" queue.filename="northrack-health"
            queue.maxDiskSpace="256m" queue.saveOnShutdown="on"

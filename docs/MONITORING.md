@@ -21,11 +21,20 @@ on an explicit healthy recovery report. Buffered historical messages must not
 be treated as current heartbeats. The check does not restart Gluster services
 or resolve split-brain automatically.
 
-Render the TLS forwarding example after the operator supplies receiver address,
-port, certificate trust and any client-certificate requirements. Install
-rsyslog-openssl from the accepted signed package set, verify receiver hostname
-validation, validate rsyslog configuration, and test delivery and local queuing.
-Private keys and credentials stay outside the public repository.
+The operator selected `10.10.40.48:6514` over TCP with TLS. The collector uses
+a self-signed certificate. Server certificate validation is disabled, and no
+client certificate is required. Rsyslog uses OpenSSL mode 1 with anonymous
+authentication. This provides encryption without authenticating the receiver.
+Install rsyslog-openssl from the accepted signed package set, validate the
+forwarding configuration, and test delivery and local queuing. The filter
+forwards only messages from `northrack-health`.
+
+On December 4 the forwarder was installed on north32 and the complete rsyslog
+configuration passed `rsyslogd -N1`. The management route uses gateway
+`10.11.0.1`, which returned ICMP host unreachable for `10.10.40.48` during the
+TCP/6514 probe. A MAAS-controller probe timed out. Receiver delivery and the
+TLS handshake remain unverified until connectivity is restored. A labeled
+`check=transport`, `status=test` event was submitted to the local forwarder.
 
 ## Acceptance scenarios
 
@@ -40,5 +49,5 @@ Private keys and credentials stay outside the public repository.
   heartbeat alert, and no false recovery.
 - Verify a decreasing heal backlog is distinguished from a stalled backlog.
 
-Live integration is pending the receiver configuration, created cluster topology,
+Live integration is pending receiver delivery acceptance, created cluster topology,
 and a successful test of the active statedump parser on the deployed Gluster build.
