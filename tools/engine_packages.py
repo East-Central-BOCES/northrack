@@ -16,7 +16,7 @@ def select(rows, nvr):
     for row in rows.splitlines():
         fields = row.split()
         if len(fields) == 2 and fields[1] == source:
-            if not re.fullmatch(r'ovirt-engine(?:-[a-z0-9-]+)?', fields[0]):
+            if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._+-]*', fields[0]):
                 raise ValueError('Unexpected Engine package name')
             names.add(fields[0])
     required = {'ovirt-engine', 'ovirt-engine-setup', 'ovirt-engine-setup-base',
@@ -35,7 +35,7 @@ def excluded(rows, nvr):
             continue
         match = re.fullmatch(r'ovirt-engine-([0-9][a-zA-Z0-9._+-]*)\.src\.rpm', fields[1])
         if match:
-            if not re.fullmatch(r'ovirt-engine(?:-[a-z0-9-]+)?', fields[0]):
+            if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._+-]*', fields[0]):
                 raise ValueError('Unexpected Engine package name')
             result.add(fields[0] + '-' + match.group(1) + '.noarch')
     return sorted(result)

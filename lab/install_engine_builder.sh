@@ -11,7 +11,7 @@ source /etc/os-release
 [[ ! -e /etc/pki/ovirt-engine/ca.pem ]]
 [[ ! -e /etc/ovirt-engine/engine.conf.d/10-setup-database.conf ]]
 expected=${1:?Supply the independently reviewed package manifest SHA-256}
-cache=/var/lib/northrack-engine-rpms-456-coherent
+cache=/var/lib/northrack-engine-rpms-456-complete
 code=/opt/northrack-rehearsal
 python3 "$code/tools/accepted_set.py" "$cache" "$expected" engine
 python3 - "$cache/manifest.json" <<'PY'

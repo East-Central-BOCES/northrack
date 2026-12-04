@@ -91,13 +91,19 @@ The second probe established that DNF's download dependency walker can still
 retrieve newer versions alongside explicitly requested subpackages. It was
 also stopped before installation. Neither earlier directory is accepted.
 
-The corrected `nr-engine-package-coherent.service` runs the repository verifier
+The third probe's source-build guard rejected `python3-ovirt-engine-lib`
+4.5.7. Querying only `ovirt-engine*` missed a binary from the same source
+build whose name starts with `python3-`. No acceptance receipt was written
+and no Engine installation occurred. The final selection queries all binary
+names and filters by source build rather than package-name prefix.
+
+The corrected `nr-engine-package-complete.service` runs the repository verifier
 with the exact request `4.5.6-1.el9.noarch`. The verifier selects all binary
 subpackages from `ovirt-engine-4.5.6-1.el9.src.rpm` and rejects downloads
 from a different core Engine source build. It also excludes all other core
 Engine builds during both dependency resolution passes. Independently versioned projects
 such as DWH retain their own version numbers and are recorded in the manifest.
-The corrected output is `/var/lib/northrack-engine-rpms-456-coherent`. A download
+The corrected output is `/var/lib/northrack-engine-rpms-456-complete`. A download
 alone is not acceptance: require a completed signature check, manifest and
 `ACCEPTED` receipt, then review the resolved component versions before
 installing. Do not promote this rehearsal set as a deployment release.

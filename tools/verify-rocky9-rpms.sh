@@ -47,7 +47,7 @@ else
         # dependencies allow newer releases. Constrain every binary from
         # the requested source build, including the backup and setup tools.
         dnf -q --setopt=timeout=20 --setopt=retries=2 repoquery --available \
-            --archlist=noarch,x86_64 --qf '%{name} %{sourcerpm}' 'ovirt-engine*' \
+            --archlist=noarch,x86_64 --qf '%{name} %{sourcerpm}' '*' \
             > "$output/available-engine-builds.txt"
         python3 "$script_dir/engine_packages.py" "$engine_nvr" \
             < "$output/available-engine-builds.txt" > "$output/pinned-engine-packages.txt"

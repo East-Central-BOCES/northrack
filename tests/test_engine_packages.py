@@ -40,3 +40,9 @@ class EnginePackageTests(unittest.TestCase):
         rows = self.rows() + '\novirt-engine-setup ovirt-engine-4.5.7-1.el9.src.rpm'
         rows += '\novirt-engine-dwh ovirt-engine-dwh-4.5.10-1.el9.src.rpm'
         self.assertEqual(packages.excluded(rows, self.nvr), ['ovirt-engine-setup-4.5.7-1.el9.noarch'])
+
+    def test_source_build_selects_python_library_despite_different_name(self):
+        rows = self.rows() + '\npython3-ovirt-engine-lib ovirt-engine-4.5.6-1.el9.src.rpm'
+        rows += '\npython3-ovirt-engine-lib ovirt-engine-4.5.7-1.el9.src.rpm'
+        self.assertIn('python3-ovirt-engine-lib-' + self.nvr, packages.select(rows, self.nvr))
+        self.assertIn('python3-ovirt-engine-lib-4.5.7-1.el9.noarch', packages.excluded(rows, self.nvr))
