@@ -32,9 +32,12 @@ forwards only messages from `northrack-health`.
 On December 4 the forwarder was installed on north32 and the complete rsyslog
 configuration passed `rsyslogd -N1`. The management route uses gateway
 `10.11.0.1`, which returned ICMP host unreachable for `10.10.40.48` during the
-TCP/6514 probe. A MAAS-controller probe timed out. Receiver delivery and the
-TLS handshake remain unverified until connectivity is restored. A labeled
-`check=transport`, `status=test` event was submitted to the local forwarder.
+TCP/6514 probe. A MAAS-controller probe timed out. Connectivity was restored
+later that day. North32 negotiated TLS 1.2 with
+`ECDHE-RSA-AES256-GCM-SHA384` under the selected policy, and rsyslog established
+its forwarding connection. A new `check=transport`, `status=test` event was
+submitted with ID `northrack-transport-20261204T224417Z`. Collector-side receipt
+and parsing still require confirmation.
 
 ## Acceptance scenarios
 

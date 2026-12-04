@@ -84,7 +84,8 @@ pins that accepted code revision. The separate monitoring additions remain
 on the modernization branch pending live integration acceptance.
 
 The monitoring implementation and parser tests are prepared for the later
-cluster integration. The TLS forwarder is configured on north32, but its
-gateway reports the collector unreachable; receiver delivery is pending.
+cluster integration. The TLS forwarder is configured on north32. Collector
+connectivity was restored and a TLS 1.2 handshake and established rsyslog
+connection were verified; receiver-side receipt and parsing remain pending.
 The cluster health timer is not enabled before topology acceptance. See
 `docs/MONITORING.md` and `docs/ENGINE-UPGRADE.md` for the remaining gates.
