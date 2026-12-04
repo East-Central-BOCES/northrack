@@ -53,6 +53,7 @@ EOF
     rm -f "$repo_file"
     dnf -y --disablerepo='*' --enablerepo=northrack-accepted --setopt=install_weak_deps=False \
         install ansible-core ansible-collection-ansible-posix
+    python3 "$repo_root/tools/accepted_set.py" "$rpm_set" "$manifest_hash" "$role"
 fi
 args=(--inventory 'localhost,' --connection local "$repo_root/playbooks/rocky9.yml"
     --extra-vars "config_path=$config" --extra-vars "repo_root=$repo_root"

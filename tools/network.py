@@ -19,6 +19,9 @@ def configure(config, apply=False):
     info = link.get('linkinfo', {})
     if info.get('info_kind') != 'vlan' or info.get('info_data', {}).get('id') != 106 or link.get('link') != parent:
         raise ValueError('Storage must be VLAN 106 on the explicitly declared parent')
+    maas_managed = config.get('managed_by') == 'maas'
+    if maas_managed and (parent_link['mtu'] != 9000 or link['mtu'] != 9000):
+        raise ValueError('MAAS storage VLAN and parent must use MTU 9000')
     changed = False
     for interface, current_link in ((parent, parent_link), (vlan, link)):
         uuid = run('nmcli', '-g', 'GENERAL.CON-UUID', 'device', 'show', interface)
@@ -32,6 +35,15 @@ def configure(config, apply=False):
         current_mtu = run('nmcli', '-g', '802-3-ethernet.mtu', 'connection', 'show', 'uuid', uuid)
         autoconnect = run('nmcli', '-g', 'connection.autoconnect', 'connection', 'show', 'uuid', uuid)
         zone_changed = interface == vlan and run('nmcli', '-g', 'connection.zone', 'connection', 'show', 'uuid', uuid) != 'storage'
+        if maas_managed:
+            if not active or autoconnect != 'yes':
+                raise ValueError(f'MAAS network profile must be active and autoconnect: {interface}')
+            if zone_changed:
+                changed = True
+                if apply:
+                    run('nmcli', 'connection', 'modify', 'uuid', uuid, 'connection.zone', 'storage')
+                    run('nmcli', 'device', 'reapply', interface)
+            continue
         if current_mtu != '9000' or current_link['mtu'] != 9000 or zone_changed or not active or autoconnect != 'yes':
             changed = True
             if apply:

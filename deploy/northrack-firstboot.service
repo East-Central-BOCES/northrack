@@ -1,0 +1,24 @@
+[Unit]
+Description=Northrack first-boot host provisioning
+Wants=network-online.target
+Requires=cloud-final.service
+After=network-online.target cloud-final.service
+RequiresMountsFor=/prov/northrack /storage/hdd1 /storage/ssd1
+ConditionPathExists=!/var/lib/northrack/ready.json
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+WorkingDirectory=/prov/northrack
+Environment=HOME=/root
+UMask=0022
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+TimeoutStartSec=60min
+RemainAfterExit=yes
+ExecStart=/bin/bash /prov/northrack/deploy/firstboot.sh
+
+[Install]
+WantedBy=multi-user.target

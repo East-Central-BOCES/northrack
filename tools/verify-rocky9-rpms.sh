@@ -45,7 +45,13 @@ dnf --setopt=timeout=20 --setopt=retries=2 --setopt=install_weak_deps=False \
 # packages already present in the OS (for example SSSD's NFS id-map provider).
 # Also resolve the real installation transaction, without installing workloads.
 dnf -y --setopt=timeout=20 --setopt=retries=2 --setopt=install_weak_deps=False \
-    --best install --downloadonly --downloaddir "$output/rpms" "${packages[@]}"
+    --best install --downloadonly --downloaddir "$output/transaction-rpms" "${packages[@]}"
+# DNF tracks download-only files for deletion after a successful transaction.
+# The accepted repository must use paths outside that temporary download set.
+if [[ -d "$output/transaction-rpms" ]]; then
+    cp -a "$output/transaction-rpms/." "$output/rpms/"
+    rm -rf -- "$output/transaction-rpms"
+fi
 python3 - "$output" "$role" <<'PY'
 import hashlib
 import json

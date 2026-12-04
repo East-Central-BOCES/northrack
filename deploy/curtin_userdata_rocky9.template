@@ -1,0 +1,144 @@
+#cloud-config
+debconf_selections:
+ maas: |
+  {{for line in str(curtin_preseed).splitlines()}}
+  {{line}}
+  {{endfor}}
+
+early_commands:
+  05_validate_maas_storage:
+  - bash
+  - -ec
+  - |-
+    set -euo pipefail
+    python3 - "$CONFIG" <<'STORAGE'
+    import sys
+    import yaml
+    with open(sys.argv[1], encoding='utf-8') as source:
+        config = yaml.safe_load(source)
+    operations = config['storage']['config']
+    entries = {entry['id']: entry for entry in operations}
+    mounts = {entry.get('path'): entry for entry in operations if entry['type'] == 'mount'}
+    if len(entries) != len(operations) or set(mounts) != {'/', '/storage/hdd1', '/storage/ssd1'}:
+        raise SystemExit('MAAS must define root, HDD and SSD mounts')
+    selected = set()
+    for path, mount in mounts.items():
+        fmt = entries[mount['device']]
+        partition = entries[fmt['volume']]
+        disk = entries[partition['device']]
+        expected = 'ext4' if path == '/' else 'xfs'
+        if (fmt['type'] != 'format' or fmt['fstype'] != expected
+                or partition['type'] != 'partition' or disk['type'] != 'disk'
+                or disk['id'] in selected):
+            raise SystemExit('Each mount must use its own MAAS-configured physical disk')
+        selected.add(disk['id'])
+    if selected != {entry['id'] for entry in operations if entry['type'] == 'disk'}:
+        raise SystemExit('MAAS layout contains extra disks outside the intended mounts')
+    if config['partitioning_commands'] != {'builtin': ['curtin', 'block-meta', 'custom']}:
+        raise SystemExit('Unexpected partitioning command')
+    if not config.get('sources') or any(s['type'].startswith('dd-') for s in config['sources'].values()):
+        raise SystemExit('Deployment requires the filesystem archive image')
+    STORAGE
+late_commands:
+  90_stage_northrack:
+  - bash
+  - -ec
+  - |-
+    set -euo pipefail
+    target=${TARGET_MOUNT_POINT:?Curtin target missing}
+    script=$(cat <<'NORTHRACK_BOOTSTRAP'
+    set -Eeuo pipefail
+    umask 077
+    . /etc/os-release
+    [[ "$ID/$VERSION_ID/$(uname -m)" == rocky/9.9/x86_64 ]]
+    dnf -y --disablerepo='*' --enablerepo=baseos,appstream,extras \
+        --setopt='*.gpgcheck=1' --setopt=skip_if_unavailable=False \
+        --setopt=timeout=20 --setopt=retries=2 install git
+    install -d -m 0755 /prov
+    test ! -e /prov/northrack
+    stage=$(mktemp -d /prov/.northrack.XXXXXX)
+    trap 'rm -rf -- "$stage"' EXIT
+    git -C "$stage" init
+    git -C "$stage" remote add origin https://github.com/East-Central-BOCES/northrack.git
+    GIT_TERMINAL_PROMPT=0 timeout 120 git -C "$stage" fetch --depth 1 origin __SOURCE_COMMIT__
+    git -C "$stage" checkout --detach FETCH_HEAD
+    test "$(git -C "$stage" rev-parse HEAD)" = __SOURCE_COMMIT__
+    mv -T -- "$stage" /prov/northrack
+    install -d -m 0700 /etc/northrack
+    printf '%s\n' __SOURCE_COMMIT__ > /etc/northrack/source-commit
+    install -m 0644 /prov/northrack/deploy/northrack-firstboot.service /etc/systemd/system/northrack-firstboot.service
+    NORTHRACK_BOOTSTRAP
+    )
+    curtin in-target --target="$target" -- /bin/bash -ec "$script"
+    test -s "$target/etc/northrack/source-commit"
+    test -x "$target/bin/bash"
+    test -s "$target/prov/northrack/deploy/firstboot.sh"
+    systemctl --root="$target" enable northrack-firstboot.service
+    test -L "$target/etc/systemd/system/multi-user.target.wants/northrack-firstboot.service"
+  91_configure_named_admins:
+  - bash
+  - -ec
+  - |
+    target=${TARGET_MOUNT_POINT:?Curtin target missing}
+    script=$(cat <<'NR99_ADMIN_SETUP'
+    set -euo pipefail
+    configure_admin() {
+        local user=$1
+        local encoded_key=$2
+        if ! id "$user" >/dev/null 2>&1; then
+            useradd -m -s /bin/bash "$user"
+        fi
+        usermod -L -s /bin/bash "$user"
+        local group
+        group=$(id -gn "$user")
+        install -d -o "$user" -g "$group" -m 700 "/home/$user/.ssh"
+        printf '%s' "$encoded_key" | base64 -d > "/home/$user/.ssh/authorized_keys"
+        chown "$user:$group" "/home/$user/.ssh/authorized_keys"
+        chmod 600 "/home/$user/.ssh/authorized_keys"
+        printf '%s ALL=(ALL) NOPASSWD:ALL\n' "$user" > "/etc/sudoers.d/80-maas-$user"
+        chmod 440 "/etc/sudoers.d/80-maas-$user"
+    }
+    configure_admin jarredm 'c3NoLXJzYSBBQUFBQjNOemFDMXljMkVBQUFBREFRQUJBQUFDQVFDNktuZ1l4SitndW54TU03RWlTbE92RlJjWmIzT2o3MUFJR1orSjRWbWRFNlNJT3VzODRGSldEWlUwckNWTFIwWUFlL1BLNXgrS2Y1UExlcXZFRlRqZWwvZmJWNWk0WjZOSmtGNHkyTHF1Uit1cUNqK3k5YjYrVzlmam9MLzM0bWZjbkQySVVKWTVUdXpaU2FZcTVPTFJQSFcyRytSSGswdXk1ZTljdHZ0S205WTFibUZ0WVp5SnVJMHBKcDRpeUdoYk91WmNkUVlsejlyQWdGVXdQZFk0akxVTHEzakRyam43UWVsU2VNMnkxWWJwS1ZWa1hPS28zOURsalJyRlp3TG5rRmRhNkdzSGZLeHVPSXZuZFF6Y21DT05xUEtKYnpRWWlCZWtmRGpQU1NZeVJySXZVWmpkQ0EzS002Q1I5blJvSGQrWDQrVmkwM3ZVYmxCTnJrT2phYkwzZHlpNU8wSW9Pak9ib1RRNDltWWgvcXJxRWxjV3lRby9LRGI3dllSdGI5ZFVlMk1iOXhYKzJlSmFxOVErREdiQ2c4RXlJUTI0aUJ0M1hOcy8vVVpiZlF2Ty9BRFF1OWl1eVNVSDlscFhjb0o3SjMxSnRQV0U2dTB0cnJscDEySHFVUGFEQjdIUGoxQ3RrbWRlNXc2TG1jNlFxWVVXWkhQM0prTDkwaERGVkg1aUJXR08zN3hwM2VIRVdMNWhFRDJnN2cxdHBKaTlFTWpGNUl1RUhlWnU0WTJtRkQ1SDJZN1g5UDkvRkpGVmVVVTRTNnpDVnRVcXc4cnAyTFVDNWh4MVRwa1JTMFR2Z3U1Qks3UC9PVVovZlVacVhkSnBDQlZaTzZZeU1Ca1NYMnp1QzBwRmhzV3M5TzdodFFVMFA2NzExU1JCWW81T0x6MjR4LzZnYnc9PQo='
+    configure_admin emmar 'c3NoLWVkMjU1MTkgQUFBQUMzTnphQzFsWkRJMU5URTVBQUFBSUt3Qllrb05ROUVYWDg0dy9UUitnK3Q1b3VXcDNWZ2g5VmNHZnF1dHVjWncK'
+    /usr/sbin/visudo -cf /etc/sudoers
+    install -d -m 755 /etc/ssh/sshd_config.d /etc/cloud/cloud.cfg.d
+    cat > /etc/ssh/sshd_config.d/00-maas-pilot-hardening.conf <<'SSHD'
+    PermitRootLogin no
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    PermitEmptyPasswords no
+    SSHD
+    cat > /etc/cloud/cloud.cfg.d/99-maas-pilot-access.cfg <<'CLOUD'
+    disable_root: true
+    ssh_pwauth: false
+    system_info:
+      default_user:
+        name: jarredm
+        lock_passwd: true
+        shell: /bin/bash
+    bootcmd:
+      - [restorecon, -RF, /home/jarredm/.ssh, /home/emmar/.ssh]
+    CLOUD
+    for user in rocky cloud-user; do
+        if id "$user" >/dev/null 2>&1; then
+            usermod -L -s /sbin/nologin "$user"
+            if id -nG "$user" | tr ' ' '\n' | grep -Fxq wheel; then
+                gpasswd -d "$user" wheel
+            fi
+            rm -f "/home/$user/.ssh/authorized_keys"
+        fi
+    done
+    rm -f /root/.ssh/authorized_keys /etc/sudoers.d/rocky /etc/sudoers.d/90-cloud-init-users
+    NR99_ADMIN_SETUP
+    )
+    curtin in-target --target="$target" -- /bin/bash -ec "$script"
+    test -s "$target/home/jarredm/.ssh/authorized_keys"
+    test -s "$target/home/emmar/.ssh/authorized_keys"
+  maas:
+  - wget
+  - --no-proxy
+  - '{{node_disable_pxe_url}}'
+  - --post-data
+  - '{{node_disable_pxe_data}}'
+  - -O
+  - /dev/null

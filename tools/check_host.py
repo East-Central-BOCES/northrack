@@ -26,6 +26,7 @@ def main():
     ssh = command('/usr/sbin/sshd', '-T', '-C', 'user=root,host=test,addr=172.31.231.1')
     checks['password_login_disabled'] = ssh.returncode == 0 and 'passwordauthentication no' in ssh.stdout.splitlines()
     if config['role'] == 'host':
+        checks['libvirt_local'] = command('virsh', '--connect', 'qemu:///system', 'list', '--all').returncode == 0
         for name in ('glusterd', 'firewalld', 'cockpit.socket', 'chronyd'):
             checks['service_' + name] = command('systemctl', 'is-active', name).stdout.strip() == 'active'
         interface = config['storage_interface']

@@ -56,6 +56,7 @@
         opts: defaults,noatime
         state: mounted
       loop: "{{ (nr_storage.stdout | default('{\"disks\": []}') | from_json).disks }}"
+      when: nr.managed_by | default('') != 'maas'
 
     - name: Read local SELinux path rules
       ansible.builtin.command: semanage fcontext -l -C
@@ -193,6 +194,19 @@
         state: started
       loop: [glusterd, cockpit.socket]
       when: nr.role == 'host'
+
+    - name: Enable local libvirt socket activation
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop: [virtqemud.socket, virtproxyd.socket, virtnetworkd.socket, virtstoraged.socket, virtlogd.socket]
+      when: nr.role == 'host'
+
+    - name: Verify local KVM connection
+      ansible.builtin.command: virsh --connect qemu:///system list --all
+      changed_when: false
+      when: nr.role == 'host' and not ansible_check_mode
 
     - name: Prepare the source-restricted Engine public key
       ansible.builtin.file:

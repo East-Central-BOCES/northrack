@@ -20,6 +20,9 @@ def flatten(tree):
 
 
 def inspect(config, allow_format):
+    maas_managed = config.get('managed_by') == 'maas'
+    if maas_managed and (allow_format or config.get('allow_format')):
+        raise ValueError('MAAS-managed storage must never be formatted by provisioning')
     if config.get('role') not in ('host', 'engine'):
         raise ValueError('Configuration must select host or engine role')
     key = config.get('engine_public_key', '')
@@ -58,7 +61,13 @@ def inspect(config, allow_format):
                 if target and target != str(mount):
                     raise ValueError(f'Refusing a disk used by another mount: {target}')
         partitions = tree.get('children', [])
-        ready = len(partitions) == 1 and partitions[0]['type'] == 'part' and partitions[0].get('fstype') == 'xfs'
+        data_partitions = [row for row in partitions if row['type'] == 'part' and row.get('fstype') == 'xfs']
+        if maas_managed:
+            ready = len(data_partitions) == 1 and all(
+                row['type'] == 'part' and row.get('fstype') in (None, '', 'xfs') for row in partitions)
+        else:
+            ready = len(partitions) == 1 and len(data_partitions) == 1
+        partition = data_partitions[0] if ready else None
         existing = subprocess.run(['findmnt', '-J', '--mountpoint', str(mount), '-o', 'UUID,FSTYPE'], text=True, capture_output=True)
         if existing.returncode == 0:
             mounted_uuid = json.loads(existing.stdout)['filesystems'][0].get('uuid')
@@ -66,6 +75,8 @@ def inspect(config, allow_format):
                 raise ValueError(f'Mount target is occupied by another filesystem: {mount}')
         elif existing.returncode != 1:
             raise RuntimeError(f'Cannot inspect mount target: {mount}')
+        elif maas_managed:
+            raise ValueError(f'MAAS data filesystem is not mounted: {mount}')
         if not ready:
             if not allow_format or not config.get('allow_format', False):
                 raise ValueError(f'Disk needs formatting but destructive mode is not enabled: {identifier}')
@@ -76,8 +87,8 @@ def inspect(config, allow_format):
                 if backup.get('verified') is not True or not backup.get('archive_sha256') or identifier.name not in backup.get('disk_ids', []):
                     raise ValueError('Physical disk formatting requires matching verified-backup evidence')
         facts.append({'by_id': str(identifier), 'device': str(device), 'mount': str(mount), 'ready': ready,
-                      'partition': partitions[0]['name'] if ready else str(device) + ('p1' if device.name[-1].isdigit() else '1'),
-                      'uuid': partitions[0].get('uuid') if ready else None})
+                      'partition': partition['name'] if ready else str(device) + ('p1' if device.name[-1].isdigit() else '1'),
+                      'uuid': partition.get('uuid') if ready else None})
     return facts
 
 
