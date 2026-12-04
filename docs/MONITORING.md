@@ -15,9 +15,10 @@ produce recovery. A non-decreasing backlog for 15 minutes is critical. A
 decreasing backlog is `healing`. Any split-brain or disconnected heal client
 is critical. Recovery requires all checks healthy and backlog zero.
 
-The receiver must alert on `critical` and `unknown`, detect missing reports
-after three minutes using host identity and event time, and clear alerts only
-on an explicit healthy recovery report. Buffered historical messages must not
+The operator handles alerting outside this project. The reporting contract
+supports alerts on `critical` and `unknown`, missing-report detection
+after three minutes using host identity and event time, and explicit healthy
+recovery events for clearing incidents. Buffered historical messages must not
 be treated as current heartbeats. The check does not restart Gluster services
 or resolve split-brain automatically.
 
@@ -39,8 +40,9 @@ its forwarding connection. A new `check=transport`, `status=test` event was
 submitted with ID `northrack-transport-20261204T224417Z`. The operator confirmed
 the collector received that exact event, including its intact JSON payload.
 End-to-end TLS syslog delivery is accepted. Monitoring-field extraction,
-alert rules, missing-report detection and recovery behavior remain acceptance
-tests for the configured cluster. Recurring checks are enabled after the
+alert rules, missing-report detection and alert recovery are operator-owned.
+Report correctness remains an acceptance test for the configured cluster.
+Recurring checks are enabled after the
 expected Gluster volumes and peer topology are configured.
 
 ## Acceptance scenarios
@@ -56,5 +58,6 @@ expected Gluster volumes and peer topology are configured.
   heartbeat alert, and no false recovery.
 - Verify a decreasing heal backlog is distinguished from a stalled backlog.
 
-Live health integration is pending alert processing, created cluster topology,
-and a successful test of the active statedump parser on the deployed Gluster build.
+In-project health acceptance is pending created cluster topology and a
+successful test of the active statedump parser on the deployed Gluster build.
+Use the [recovery runbook](GLUSTER-RECOVERY-RUNBOOK.md) for the operator procedure.

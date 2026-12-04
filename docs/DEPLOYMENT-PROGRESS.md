@@ -2,6 +2,9 @@
 
 The approved endpoint is a new north31/32/35 cluster ready to receive workloads
 under the existing, upgraded self-hosted Engine. Workload migration is separate.
+The operator owns alert rules, routing and alert-system integration outside
+this project. This project provides health reports, transport and the recovery
+runbook, and validates the reports during cluster recovery acceptance.
 
 ## Progress
 
@@ -20,7 +23,8 @@ under the existing, upgraded self-hosted Engine. Workload migration is separate.
 - [ ] Enroll the new hosts and configure their Gluster storage explicitly.
 - [ ] Validate disposable VM storage, migration, restart and Engine HA.
 - [x] Verify end-to-end TLS syslog transport to the selected collector.
-- [ ] Integrate and test TLS syslog health, disconnect/heal and recovery alerts.
+- [x] Deliver the Gluster recovery runbook.
+- [ ] Validate health reports during cluster disconnect/heal/recovery tests.
 
 ## Deployment contract
 
@@ -44,9 +48,9 @@ Engine VMs must be isolated from production hosts, storage, fencing and DNS.
 
 Monitoring uses TLS syslog, one-minute reports and missing-report detection
 after three minutes. The receiver is `10.10.40.48:6514`, with encryption-only
-TLS, certificate validation disabled and no client certificate. Alert routing
-remain pending. Receiver delivery is confirmed. Recovery requires observed
-healthy peers, bricks, heal connections and backlog status.
+TLS, certificate validation disabled and no client certificate. The operator
+handles alerting outside this context. Receiver delivery is confirmed.
+Recovery requires observed healthy peers, bricks, heal connections and backlog status.
 
 ## Evidence from December 4
 
@@ -89,6 +93,9 @@ cluster integration. The TLS forwarder is configured on north32. Collector
 connectivity was restored and a TLS 1.2 handshake and established rsyslog
 connection were verified. The operator confirmed receipt of transport event
 `northrack-transport-20261204T224417Z` with its JSON payload intact. Alert
-processing and live cluster fault/recovery acceptance remain pending.
+processing is operator-owned. Live cluster fault/recovery report acceptance remains pending.
 The cluster health timer is not enabled before topology acceptance. See
 `docs/MONITORING.md` and `docs/ENGINE-UPGRADE.md` for the remaining gates.
+The operational steps are in `docs/GLUSTER-RECOVERY-RUNBOOK.md`. Its targeted
+SHD procedure follows the lab-tested repair and requires physical-cluster
+acceptance before production use.

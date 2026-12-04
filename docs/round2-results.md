@@ -1,5 +1,11 @@
 # Rocky 9.9 storage test results
 
+The December 4 operational handoff is tracked in
+[deployment progress](DEPLOYMENT-PROGRESS.md) and the
+[recovery runbook](GLUSTER-RECOVERY-RUNBOOK.md). The operator now owns alert
+configuration and integration outside this project. The sections below retain
+the original closeout findings and requirements at the time of those tests.
+
 Recorded 2026-11-26 (America/Denver). Scope: disposable `nr99` VM lab on
 north31; no production network fault or storage-policy change was made.
 The [machine-readable record](../evidence/rocky99/round2-2026-11-26.json)
