@@ -7,7 +7,8 @@ on north33; north33, north34 and north36 are configured for hosted-engine HA.
 The north-rack cluster and data centers report compatibility level 4.6,
 which is distinct from the Engine package version. Managed hosts report EL8.
 Native internal authentication extensions are present. The Engine CA expires
-in October 2031; individual service certificates still need inventory.
+in October 2031. The Engine and Apache service certificates expire on
+June 9, 2027; preserve their renewal as a separate operational requirement.
 
 A fresh scope-all backup was created and verified with engine-backup at
 `/var/lib/ovirt-engine-backup/northrack-upgrade-20261204/engine.backup`.
@@ -35,7 +36,11 @@ the isolated restore test remains pending.
 4. Resolve signed EL8 Engine packages and dependencies for an intermediate
    release. Evaluate 4.5.6, which documents EL8 and EL9 support. Confirm actual
    package availability; the general resources.ovirt.org EL8 directory alone
-   does not establish that the complete 4.5.6 set is available.
+   does not establish that the complete 4.5.6 set is available. The documented
+   in-place path first updates 4.4 to its latest release. A direct restore of
+   the 4.4.8.6 backup into 4.5.6 is a separate migration hypothesis, not proof
+   that the documented intermediate update can be omitted. Determine and
+   rehearse the exact required sequence before approving production changes.
 5. Upgrade the isolated copy, record timings and logs, then enroll an isolated
    EL9 host with the exact promoted VDSM packages. Use disposable Gluster
    storage and a test VM. Validate host deployment, management, migration
@@ -43,6 +48,45 @@ the isolated restore test remains pending.
    to establish coexistence before relying on the bridge in production.
 6. Rehearse rollback to the pre-upgrade checkpoint and restored backup.
    Retain evidence and the exact signed package set used for the rehearsal.
+
+## Fresh package builder on north32
+
+`lab/engine_upgrade_lab.py` creates the dedicated fresh Rocky 9.9 builder
+`nr-engine-builder` using a checksum-pinned official cloud image. It contains
+no production backup, credentials, or Engine identity. Its NAT network is
+`nr-engine-build` (`nrebuild0`, `172.31.240.0/24`). A separate nftables guard
+blocks private destination networks and connections initiated toward the
+hypervisor. Public HTTPS succeeded; TCP probes to the production Engine,
+MAAS, a production storage endpoint, and the hypervisor's SSH port failed.
+The private-destination drop counter increased during the probes.
+
+The restore network is `nr-engine-quarantine` (`nrequar0`,
+`172.31.241.0/24`) with no forwarding, DHCP, DNS, or physical uplink. Its
+additional firewall guard blocks forwarding and host access. No restored
+Engine has been booted or given the production backup at this stage.
+
+The initial builder launch failed because restrictive creation permissions
+prevented QEMU from traversing the image directory. The helper now sets the
+directory to root:qemu 0750 and the writable disk to root:qemu 0660 explicitly.
+Manual correction started the VM; cloud-init completed without errors.
+The original preparation unit remains failed as an accurate record of that
+attempt. Do not rerun the helper over partial or existing resources: it
+deliberately stops rather than replacing them.
+
+The private operator key stays on north32 under
+`/var/lib/northrack-engine-rehearsal/`. Neither VM nor either rehearsal
+network is configured to autostart. The nftables guard is runtime state;
+after any host reboot, re-establish and verify it before starting lab VMs.
+Never attach a restored Engine disk to the NAT builder network. Before
+copying the backup, verify the restore VM has only the quarantine NIC, no
+default route or external DNS, and cannot contact production endpoints.
+
+The bounded `nr-engine-package-acceptance.service` inside the builder runs
+the repository verifier with the exact request `4.5.6-1.el9.noarch`.
+Its retained output is `/var/lib/northrack-engine-rpms-456`. A download alone
+is not acceptance: require a completed signature check, manifest and
+`ACCEPTED` receipt, then review the resolved component versions before
+installing. Do not promote this rehearsal set as a deployment release.
 
 ## Production gate
 

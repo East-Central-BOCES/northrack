@@ -3,9 +3,13 @@
 set -Eeuo pipefail
 export LANG=C.UTF-8
 trap 'echo "RPM acceptance failed at line $LINENO; no acceptance marker written." >&2' ERR
-role=${1:?Usage: verify-rocky9-rpms.sh host|engine OUTPUT_DIRECTORY}
+role=${1:?Usage: verify-rocky9-rpms.sh host|engine OUTPUT_DIRECTORY [ENGINE_NVR]}
 output=${2:?An absolute output directory is required}
+engine_nvr=${3:-}
 [[ "$role" == host || "$role" == engine ]] || exit 2
+if [[ -n "$engine_nvr" ]]; then
+    [[ "$role" == engine && "$engine_nvr" =~ ^[0-9][a-zA-Z0-9._+-]+$ ]] || exit 2
+fi
 [[ "$output" == /* && "$output" != / ]] || exit 2
 (( EUID == 0 )) || { echo 'Run as root inside the acceptance VM.' >&2; exit 2; }
 # shellcheck source=/dev/null
@@ -36,7 +40,7 @@ if [[ "$role" == host ]]; then
         gluster-ansible-roles glusterfs-server glusterfs-fuse glusterfs-selinux
         ovirt-host ovirt-hosted-engine-setup sanlock vdsm-gluster)
 else
-    packages=(ovirt-engine)
+    packages=("ovirt-engine${engine_nvr:+-$engine_nvr}")
 fi
 printf '%s\n' "${packages[@]}" > "$output/requested-packages.txt"
 dnf --setopt=timeout=20 --setopt=retries=2 --setopt=install_weak_deps=False \

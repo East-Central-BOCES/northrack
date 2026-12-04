@@ -16,6 +16,9 @@ runbook, and validates the reports during cluster recovery acceptance.
 - [x] Validate reboot, idempotency, and failure/retry behavior.
 - [x] Inventory Engine baseline and create a verified Engine-local full backup.
 - [x] Approve and retain the private off-host Engine recovery copy.
+- [x] Boot a fresh Engine package builder on north32 and verify public access
+  plus blocked connections to production services.
+- [ ] Accept and retain the exact Engine 4.5.6 rehearsal package set.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
