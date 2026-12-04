@@ -13,9 +13,12 @@ A fresh scope-all backup was created and verified with engine-backup at
 `/var/lib/ovirt-engine-backup/northrack-upgrade-20261204/engine.backup`.
 Its SHA-256 is
 `984feccca239fddf7b7dbb2c7fc99925f6fce61d3c15417e1a7b0e716ad74002`.
-The backup contains credentials and database contents. Off-host transfer to
-the proposed private workspace directory requires the pending approval.
-An integrity verification is complete; a restore test remains pending.
+The backup contains credentials and database contents. The operator approved
+an off-host copy in the local Sync workspace. It was copied to
+`artifacts/engine-upgrade/20261204/engine.backup` outside this Git repository.
+The local copy matched the source SHA-256 and has mode 0600 in a mode-0700
+directory. Integrity verification and off-host retention are complete;
+the isolated restore test remains pending.
 
 ## Rehearsal procedure
 

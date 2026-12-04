@@ -15,7 +15,7 @@ runbook, and validates the reports during cluster recovery acceptance.
 - [x] Redeploy north32 through the shared automatic path.
 - [x] Validate reboot, idempotency, and failure/retry behavior.
 - [x] Inventory Engine baseline and create a verified Engine-local full backup.
-- [ ] Approve and retain the private off-host Engine recovery copy.
+- [x] Approve and retain the private off-host Engine recovery copy.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
