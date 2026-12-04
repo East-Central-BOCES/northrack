@@ -21,4 +21,4 @@ RemainAfterExit=yes
 ExecStart=/bin/bash /prov/northrack/deploy/firstboot.sh
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=cloud-init.target

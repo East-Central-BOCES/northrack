@@ -74,7 +74,7 @@ late_commands:
     test -x "$target/bin/bash"
     test -s "$target/prov/northrack/deploy/firstboot.sh"
     systemctl --root="$target" enable northrack-firstboot.service
-    test -L "$target/etc/systemd/system/multi-user.target.wants/northrack-firstboot.service"
+    test -L "$target/etc/systemd/system/cloud-init.target.wants/northrack-firstboot.service"
   91_configure_named_admins:
   - bash
   - -ec

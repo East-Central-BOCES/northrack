@@ -1,6 +1,8 @@
 import importlib.util
 import json
 from pathlib import Path
+import stat
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -14,6 +16,7 @@ def load(name):
 
 discovery = load('discover_host')
 renderer = load('render_preseed')
+storage = load('storage')
 
 
 class DiscoveryTests(unittest.TestCase):
@@ -65,6 +68,31 @@ class DiscoveryTests(unittest.TestCase):
         output = renderer.render(template, 'a' * 40)
         self.assertNotIn('north32', output)
         self.assertNotIn('/dev/disk/by-id/', output)
+
+
+class MaasStorageTests(unittest.TestCase):
+    def test_native_bios_partition_and_xfs_partition_are_reused(self):
+        config = {'role': 'host', 'managed_by': 'maas', 'allow_format': False,
+                  'disks': [{'by_id': '/dev/disk/by-id/runtime-disk', 'mount': '/storage/hdd1'}]}
+        tree = {'blockdevices': [{'name': '/dev/sdc', 'type': 'disk', 'children': [
+            {'name': '/dev/sdc1', 'type': 'part', 'fstype': None, 'mountpoints': [None]},
+            {'name': '/dev/sdc2', 'type': 'part', 'fstype': 'xfs', 'uuid': 'runtime-uuid',
+             'mountpoints': ['/storage/hdd1']},
+        ]}]}
+        def resolve(path, strict=False):
+            return Path('/dev/sdc') if str(path).startswith('/dev/disk/by-id/') else path
+        mounted = json.dumps({'filesystems': [{'uuid': 'runtime-uuid', 'fstype': 'xfs'}]})
+        with patch.object(Path, 'resolve', resolve), \
+                patch.object(Path, 'stat', return_value=SimpleNamespace(st_mode=stat.S_IFBLK)), \
+                patch.object(storage, 'run', return_value=SimpleNamespace(stdout=json.dumps(tree))), \
+                patch.object(storage.subprocess, 'run', return_value=SimpleNamespace(returncode=0, stdout=mounted)):
+            facts = storage.inspect(config, False)
+        self.assertTrue(facts[0]['ready'])
+        self.assertEqual(facts[0]['partition'], '/dev/sdc2')
+
+    def test_format_request_is_rejected_for_maas_storage(self):
+        with self.assertRaisesRegex(ValueError, 'never be formatted'):
+            storage.inspect({'managed_by': 'maas', 'allow_format': False}, True)
 
 
 if __name__ == '__main__':
