@@ -8,7 +8,7 @@ output=${2:?An absolute output directory is required}
 engine_nvr=${3:-}
 [[ "$role" == host || "$role" == engine ]] || exit 2
 if [[ -n "$engine_nvr" ]]; then
-    [[ "$role" == engine && "$engine_nvr" =~ ^[0-9][a-zA-Z0-9._+-]+$ ]] || exit 2
+    [[ "$role" == engine && "$engine_nvr" =~ ^[0-9][a-zA-Z0-9._+-]*\.noarch$ ]] || exit 2
 fi
 [[ "$output" == /* && "$output" != / ]] || exit 2
 (( EUID == 0 )) || { echo 'Run as root inside the acceptance VM.' >&2; exit 2; }
@@ -41,6 +41,17 @@ if [[ "$role" == host ]]; then
         ovirt-host ovirt-hosted-engine-setup sanlock vdsm-gluster)
 else
     packages=("ovirt-engine${engine_nvr:+-$engine_nvr}")
+    if [[ -n "$engine_nvr" ]]; then
+        # Core Engine pins do not constrain setup/proxy subpackages: their
+        # dependencies allow newer releases. Constrain every binary from
+        # the requested source build, including the backup and setup tools.
+        dnf -q --setopt=timeout=20 --setopt=retries=2 repoquery --available \
+            --archlist=noarch,x86_64 --qf '%{name} %{sourcerpm}' 'ovirt-engine*' \
+            > "$output/available-engine-builds.txt"
+        python3 "$script_dir/engine_packages.py" "$engine_nvr" \
+            < "$output/available-engine-builds.txt" > "$output/pinned-engine-packages.txt"
+        mapfile -t packages < "$output/pinned-engine-packages.txt"
+    fi
 fi
 printf '%s\n' "${packages[@]}" > "$output/requested-packages.txt"
 dnf --setopt=timeout=20 --setopt=retries=2 --setopt=install_weak_deps=False \
@@ -56,7 +67,7 @@ if [[ -d "$output/transaction-rpms" ]]; then
     cp -a "$output/transaction-rpms/." "$output/rpms/"
     rm -rf -- "$output/transaction-rpms"
 fi
-python3 - "$output" "$role" <<'PY'
+python3 - "$output" "$role" "$engine_nvr" <<'PY'
 import hashlib
 import json
 from pathlib import Path
@@ -69,6 +80,7 @@ if not files:
     raise SystemExit('No RPMs were downloaded')
 manifest = []
 failures = []
+expected_source = 'ovirt-engine-' + sys.argv[3].removesuffix('.noarch') + '.src.rpm' if sys.argv[3] else None
 with (root / 'rpm-signatures.txt').open('w') as evidence:
     for rpm in files:
         check = subprocess.run(['rpmkeys', '--checksig', '--verbose', str(rpm)], capture_output=True, text=True)
@@ -77,11 +89,14 @@ with (root / 'rpm-signatures.txt').open('w') as evidence:
         if check.returncode or not any('Signature' in line and line.rstrip().endswith(': OK') for line in lines):
             failures.append(rpm.name)
         metadata = subprocess.check_output(['rpm', '-qp', '--qf', '%{NAME} %{EPOCHNUM}:%{VERSION}-%{RELEASE} %{ARCH}', str(rpm)], text=True, stderr=subprocess.DEVNULL)
+        source = subprocess.check_output(['rpm', '-qp', '--qf', '%{SOURCERPM}', str(rpm)], text=True, stderr=subprocess.DEVNULL)
+        if expected_source and source.startswith('ovirt-engine-') and source[13:14].isdigit() and source != expected_source:
+            raise SystemExit('Rejected mixed Engine source build: ' + rpm.name + ' from ' + source)
         digest = hashlib.sha256()
         with rpm.open('rb') as content:
             for chunk in iter(lambda: content.read(1024 * 1024), b''):
                 digest.update(chunk)
-        manifest.append({'filename': rpm.name, 'nevra': metadata, 'sha256': digest.hexdigest()})
+        manifest.append({'filename': rpm.name, 'nevra': metadata, 'source_rpm': source, 'sha256': digest.hexdigest()})
 keys = [
     {'filename': key.name, 'sha256': hashlib.sha256(key.read_bytes()).hexdigest()}
     for key in sorted((root / 'keys').iterdir())

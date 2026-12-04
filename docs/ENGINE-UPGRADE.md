@@ -81,10 +81,18 @@ Never attach a restored Engine disk to the NAT builder network. Before
 copying the backup, verify the restore VM has only the quarantine NIC, no
 default route or external DNS, and cannot contact production endpoints.
 
-The bounded `nr-engine-package-acceptance.service` inside the builder runs
-the repository verifier with the exact request `4.5.6-1.el9.noarch`.
-Its retained output is `/var/lib/northrack-engine-rpms-456`. A download alone
-is not acceptance: require a completed signature check, manifest and
+The first bounded package probe selected core Engine 4.5.6 but setup and
+proxy subpackages from 4.5.7. It was stopped before installation. Its
+`/var/lib/northrack-engine-rpms-456` directory is diagnostic output, not an
+approved rehearsal set.
+
+The corrected `nr-engine-package-pinned.service` runs the repository verifier
+with the exact request `4.5.6-1.el9.noarch`. The verifier selects all binary
+subpackages from `ovirt-engine-4.5.6-1.el9.src.rpm` and rejects downloads
+from a different core Engine source build. Independently versioned projects
+such as DWH retain their own version numbers and are recorded in the manifest.
+The corrected output is `/var/lib/northrack-engine-rpms-456-pinned`. A download
+alone is not acceptance: require a completed signature check, manifest and
 `ACCEPTED` receipt, then review the resolved component versions before
 installing. Do not promote this rehearsal set as a deployment release.
 
