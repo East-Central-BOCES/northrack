@@ -35,6 +35,7 @@ while IFS= read -r key; do
     gpg --show-keys --with-colons "$key" >> "$output/key-fingerprints.txt" 2>/dev/null
     rpmkeys --import "$key"
 done < "$output/referenced-keys.txt"
+engine_exclusions=()
 if [[ "$role" == host ]]; then
     packages=(ansible-core ansible-collection-ansible-posix cockpit cockpit-ovirt-dashboard firewalld
         gluster-ansible-roles glusterfs-server glusterfs-fuse glusterfs-selinux
@@ -51,16 +52,21 @@ else
         python3 "$script_dir/engine_packages.py" "$engine_nvr" \
             < "$output/available-engine-builds.txt" > "$output/pinned-engine-packages.txt"
         mapfile -t packages < "$output/pinned-engine-packages.txt"
+        python3 "$script_dir/engine_packages.py" --excludes "$engine_nvr" \
+            < "$output/available-engine-builds.txt" > "$output/excluded-engine-packages.txt"
+        while IFS= read -r package; do
+            [[ -z "$package" ]] || engine_exclusions+=("--exclude=$package")
+        done < "$output/excluded-engine-packages.txt"
     fi
 fi
 printf '%s\n' "${packages[@]}" > "$output/requested-packages.txt"
 dnf --setopt=timeout=20 --setopt=retries=2 --setopt=install_weak_deps=False \
-    --best download --resolve --alldeps --destdir "$output/rpms" "${packages[@]}"
+    "${engine_exclusions[@]}" --best download --resolve --alldeps --destdir "$output/rpms" "${packages[@]}"
 # The dependency walker above does not account for conditional requirements of
 # packages already present in the OS (for example SSSD's NFS id-map provider).
 # Also resolve the real installation transaction, without installing workloads.
 dnf -y --setopt=timeout=20 --setopt=retries=2 --setopt=install_weak_deps=False \
-    --best install --downloadonly --downloaddir "$output/transaction-rpms" "${packages[@]}"
+    "${engine_exclusions[@]}" --best install --downloadonly --downloaddir "$output/transaction-rpms" "${packages[@]}"
 # DNF tracks download-only files for deletion after a successful transaction.
 # The accepted repository must use paths outside that temporary download set.
 if [[ -d "$output/transaction-rpms" ]]; then

@@ -37,10 +37,11 @@ the isolated restore test remains pending.
    release. Evaluate 4.5.6, which documents EL8 and EL9 support. Confirm actual
    package availability; the general resources.ovirt.org EL8 directory alone
    does not establish that the complete 4.5.6 set is available. The documented
-   in-place path first updates 4.4 to its latest release. A direct restore of
-   the 4.4.8.6 backup into 4.5.6 is a separate migration hypothesis, not proof
-   that the documented intermediate update can be omitted. Determine and
-   rehearse the exact required sequence before approving production changes.
+   in-place path first updates 4.4 to its latest release. Upstream change
+   2072881 separately enabled restoring 4.4 backups into 4.5. Rehearse that
+   migration path with the exact 4.4.8.6 backup before deciding whether it
+   replaces the in-place sequence. Package installation alone proves neither
+   restoration nor compatibility with the currently deployed hosts.
 5. Upgrade the isolated copy, record timings and logs, then enroll an isolated
    EL9 host with the exact promoted VDSM packages. Use disposable Gluster
    storage and a test VM. Validate host deployment, management, migration
@@ -86,15 +87,33 @@ proxy subpackages from 4.5.7. It was stopped before installation. Its
 `/var/lib/northrack-engine-rpms-456` directory is diagnostic output, not an
 approved rehearsal set.
 
-The corrected `nr-engine-package-pinned.service` runs the repository verifier
+The second probe established that DNF's download dependency walker can still
+retrieve newer versions alongside explicitly requested subpackages. It was
+also stopped before installation. Neither earlier directory is accepted.
+
+The corrected `nr-engine-package-coherent.service` runs the repository verifier
 with the exact request `4.5.6-1.el9.noarch`. The verifier selects all binary
 subpackages from `ovirt-engine-4.5.6-1.el9.src.rpm` and rejects downloads
-from a different core Engine source build. Independently versioned projects
+from a different core Engine source build. It also excludes all other core
+Engine builds during both dependency resolution passes. Independently versioned projects
 such as DWH retain their own version numbers and are recorded in the manifest.
-The corrected output is `/var/lib/northrack-engine-rpms-456-pinned`. A download
+The corrected output is `/var/lib/northrack-engine-rpms-456-coherent`. A download
 alone is not acceptance: require a completed signature check, manifest and
 `ACCEPTED` receipt, then review the resolved component versions before
 installing. Do not promote this rehearsal set as a deployment release.
+
+`lab/install_engine_builder.sh` requires a reviewed manifest hash, verifies
+every retained file, installs only from the local accepted repository, and
+keeps the unconfigured Engine service masked. `lab/engine_restore_vm.py`
+then requires that installation receipt and the isolation guards, shuts the
+builder down, makes a standalone cold disk copy, and boots the copy on the
+quarantine network with no gateway or external DNS. Its production FQDN is
+mapped only inside the clone. Copying the private backup remains a separate
+step after verifying the running clone's actual isolation.
+
+Read-only production inventory for restoration comparison: 27 VM records,
+3 host records and 7 storage-domain records. These are database inventory
+counts, including records that may not represent running resources.
 
 ## Production gate
 
@@ -120,5 +139,6 @@ proven by the upgrade and storage rehearsal.
 - [oVirt upgrade guide](https://www.ovirt.org/documentation/upgrade_guide/)
 - [oVirt 4.5.6 supported platforms](https://www.ovirt.org/release/4.5.6/)
 - [oVirt 4.5.7 release packages](https://www.ovirt.org/release/4.5.7/)
+- [Upstream 4.4-to-4.5 backup/restore support](https://bugzilla.redhat.com/show_bug.cgi?id=2072881)
 - [EL8 archived Engine packages](https://vault.centos.org/8-stream/virt/x86_64/ovirt-45/Packages/o/)
 - [EL9 virtualization SIG packages](https://mirror.stream.centos.org/SIGs/9-stream/virt/x86_64/ovirt-45/Packages/o/)

@@ -35,3 +35,8 @@ class EnginePackageTests(unittest.TestCase):
         for value in ['4.5.6', '4.5.6*', '../4.5.6', '4.5.6-1.el9.x86_64']:
             with self.assertRaises(ValueError):
                 packages.source_rpm(value)
+
+    def test_dependency_walk_excludes_other_core_builds(self):
+        rows = self.rows() + '\novirt-engine-setup ovirt-engine-4.5.7-1.el9.src.rpm'
+        rows += '\novirt-engine-dwh ovirt-engine-dwh-4.5.10-1.el9.src.rpm'
+        self.assertEqual(packages.excluded(rows, self.nvr), ['ovirt-engine-setup-4.5.7-1.el9.noarch'])
