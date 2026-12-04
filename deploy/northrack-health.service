@@ -1,0 +1,12 @@
+[Unit]
+Description=Report Gluster peer and self-heal health
+After=glusterd.service
+ConditionPathExists=/etc/northrack/monitoring.json
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+TimeoutStartSec=55
+ExecStart=/usr/bin/python3 /prov/northrack/tools/gluster_health.py --config /etc/northrack/monitoring.json

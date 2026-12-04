@@ -7,11 +7,12 @@ under the existing, upgraded self-hosted Engine. Workload migration is separate.
 
 - [x] North32 OS deployment, XFS mount and manual host-role pilot.
 - [x] Confirm Engine 4.4.8.6 on CentOS Stream 8; old hosts run EL8.
-- [ ] Implement shared MAAS preseed and runtime discovery.
-- [ ] Promote code and a retained, verified package release.
-- [ ] Redeploy north32 through the shared automatic path.
-- [ ] Validate reboot, idempotency, and failure/retry behavior.
-- [ ] Inventory and back up Engine, including an off-host recovery copy.
+- [x] Implement shared MAAS preseed and runtime discovery.
+- [x] Promote code and a retained, verified package release.
+- [x] Redeploy north32 through the shared automatic path.
+- [x] Validate reboot, idempotency, and failure/retry behavior.
+- [x] Inventory Engine baseline and create a verified Engine-local full backup.
+- [ ] Approve and retain the private off-host Engine recovery copy.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
@@ -44,3 +45,43 @@ Monitoring uses TLS syslog, one-minute reports and missing-report detection
 after three minutes. Receiver address/port, trust chain, mutual TLS requirements
 and alert routing are pending operator input. Recovery requires observed
 healthy peers, bricks, heal connections and backlog status.
+
+## Evidence from December 4
+
+Production rollback copies are under
+`/var/snap/maas/common/deployment-rollbacks/20261204T180352Z` on MAAS.
+The active shared template has SHA-256
+`d6062acd87c1b0dd502d0b2ccc8fe36ef6477e18bddd7212f1afd6a90483ae27`
+and pins source `2bda4e4bfe1fba2a2e5691b4960d4282c7fd731f`.
+The old hostname templates are outside the template search directory.
+
+Native MAAS generated BIOS/GPT reserved partitions correctly; runtime discovery
+accepted its mounted XFS partitions. The initial boot service had an ordering
+cycle with multi-user.target. The corrected unit is enabled under
+cloud-init.target and passed the actual enabled boot graph validation.
+
+North32's clean deployment automatically completed the host role as root under
+SELinux initrc_t, with 29 tasks OK, 13 changes and zero failures. All host checks
+passed, including time synchronization, KVM, explicit qemu:///system access,
+firewall zones, MTU, XFS mounts and brick contexts. The retained set of 1,014
+RPMs matched manifest
+`3752793e6745b1ada9cc092831934556f0cfd65338dcf40d2b70ec87270a6edd`.
+The readiness receipt is `/var/lib/northrack/ready.json`.
+
+Missing-mount, altered-RPM and unavailable-release cases were rejected in private
+mount namespaces without changing the live mounts or readiness receipt. A
+preflight rerun was interrupted and stayed stopped without a readiness receipt;
+an explicit retry succeeded with 24 tasks OK, zero changes and zero failures.
+Post-provision reboot acceptance passed with all host checks healthy. The
+first-boot service skipped the completed job because the readiness receipt
+was present. Both XFS filesystems retained 512-byte inodes and their UUIDs.
+
+Promoted deployment source `2bda4e4bfe1fba2a2e5691b4960d4282c7fd731f`
+to `main` and release `rocky9-deployment-20261204`. The accepted package
+asset is published under `rocky9-host-rpms-20261204`. The production preseed
+pins that accepted code revision. The separate monitoring additions remain
+on the modernization branch pending live integration acceptance.
+
+The monitoring implementation and parser tests are prepared for the later
+cluster integration. They are not activated on production hosts. See
+`docs/MONITORING.md` and `docs/ENGINE-UPGRADE.md` for the remaining gates.

@@ -1,0 +1,15 @@
+# Supply the receiver name, port, CA file and permitted TLS identity before use.
+# Install the verified rsyslog-openssl package and validate with rsyslogd -N1.
+if $programname == 'northrack-health' then {
+    action(type="omfwd"
+           target="RECEIVER_FQDN" port="RECEIVER_PORT" protocol="tcp"
+           StreamDriver="ossl" StreamDriverMode="1"
+           StreamDriver.CAFile="/etc/pki/northrack/monitoring-ca.pem"
+           StreamDriverAuthMode="x509/name"
+           StreamDriverPermittedPeers="RECEIVER_TLS_NAME"
+           template="RSYSLOG_SyslogProtocol23Format"
+           queue.type="LinkedList" queue.filename="northrack-health"
+           queue.maxDiskSpace="256m" queue.saveOnShutdown="on"
+           action.resumeRetryCount="-1")
+    stop
+}
