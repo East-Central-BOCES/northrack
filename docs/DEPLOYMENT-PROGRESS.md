@@ -156,3 +156,23 @@ Post-enrollment libvirt requires VDSM authentication, so `check_host.py`
 provides an explicit `--engine-managed` mode. The standalone mode remains
 the default. Production deployment assets and the live Engine were not
 changed during this test.
+
+The second fresh EL9 fixture, `nr-compat-el9b`, also passed promoted
+provisioning, enrolled Up in the isolated Engine, and passed every managed
+host check. The new operator-controlled LVM enrollment preflight initialized
+only the missing native identity metadata on its first run. Its repeat run
+reported zero changes. Both runs reported no formatting. This correction is
+validated independently of the first fixture's earlier manual repair.
+
+Read-only production inventory confirmed north33's exact Rocky 8.4 core
+versions. Archived oVirt Node media differs in libvirt/kernel and was not
+accepted as an exact representative. A fresh credential-free Rocky 8.4
+builder is now available. Its legacy package probe resolved 722 retained
+RPMs; all publisher signatures and pinned core source versions passed.
+The accepted legacy manifest is
+`1db8a69d27c210b2ce817e767ce901f6f3c127629e147804a865723421d1b35e`.
+That is a fixture package set, not a production deployment release. Legacy
+installation/enrollment, old/new coexistence, disposable VM operations,
+hosted-engine HA and rollback remain acceptance items. Sanitized EL9
+receipts and the public legacy RPM manifest are retained in the local Sync
+evidence directory alongside the earlier backup evidence.

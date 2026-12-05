@@ -280,8 +280,22 @@ exist. LVM 2.03.33 reports that this lacks its native `PRODUCT_UUID` metadata.
 On the fixture, `lvmdevices --update` followed by `lvmdevices --check` and
 `vdsm-tool config-lvm-filter -y` succeeded. This updates LVM's local control
 file through its standard tool; no disk was formatted and no identifier was
-embedded in deployment code. A repeatable enrollment preflight still needs
-to incorporate and validate this correction on a fresh fixture.
+embedded in deployment code. `tools/prepare_enrollment.py` now performs the
+operator-controlled pre-enrollment check. It requires a matching provisioning
+receipt, rediscovered storage/network configuration, and no defined VMs.
+Automatic repair is restricted to a comment-only devices file whose native
+diagnostic requests only missing PRODUCT_UUID/HOSTNAME metadata. Existing
+device entries or other changes require investigation. It removes any stale
+success receipt before checking and writes a new receipt only after native
+VDSM configuration and LVM validation succeed.
+
+On a second freshly provisioned fixture, `nr-compat-el9b`, the first run
+initialized the missing native metadata and passed. The second run passed
+with `changed: false`. Neither run formatted a disk. This is a separately
+invoked enrollment step; it has not changed the promoted MAAS provisioning
+revision and must not run on a hypervisor already hosting lab or workload VMs.
+The second fixture subsequently enrolled Up and passed all managed-host
+readiness checks under the same isolated Engine and reviewed OVN correction.
 
 The packaged OVN role checked only whether `ovn_central` was defined. With
 no external provider assigned and an empty central address, it still invoked
@@ -312,10 +326,46 @@ package inspection. The publisher's signed MD5 checksum was authenticated
 using its documented legacy key fingerprint
 `31A5D7837FAD7CB286CD3469AB8C4F9DFE590CB7`. The retained ISO SHA-256 is
 `d6c3cfb15f5c4836edda501f0a392559cfbac5baea8748e44abd5f91e14cf26e`.
-Its installer metadata identifies CentOS 8.4.2105. The payload's actual VDSM,
-libvirt and kernel still need comparison with the production Rocky 8 hosts;
-installer branding alone does not establish an adequate representative.
-No legacy host has been enrolled and old-host coexistence remains unproven.
+Its installer metadata identifies CentOS 8.4.2105. Read-only payload inspection
+found the matching VDSM 4.40.80.6, but libvirt 7.6.0 and kernel 4.18.0-338
+differ from production. This image has not been accepted as an exact legacy
+representative or enrolled.
+
+A fresh, read-only inventory of north33 confirms Rocky 8.4, VDSM
+4.40.80.6-1.el8, libvirt 7.0.0-14.1.el8, QEMU 5.2.0-16.el8 and running kernel
+4.18.0-305.7.1.el8_4. `lab/legacy_rocky_builder.py` creates a credential-free
+Rocky 8.4 builder using the official archived cloud image, SHA-256
+`9f1d55a3b8672b1bb08cc9318c12a75fcf3b9152fd63f021c92fe6272ba97bcb`.
+The published checksum was obtained over HTTPS; a detached publisher signature
+was not verified for this image. The VM uses only the guarded package-builder
+NAT network and has no production Engine identity or credentials.
+
+`lab/resolve_legacy_packages.sh` probes archived repositories for the exact
+core versions without installing host workloads. It excludes other VDSM,
+libvirt and QEMU source builds during dependency resolution. Downloading is
+not acceptance: validate every RPM signature, retain a complete manifest,
+install from that retained set, and move a credential-free copy to quarantine
+before enrollment. No legacy host has been enrolled; old-host coexistence
+and any required supported intermediate host upgrade remain unproven.
+
+The corrected resolver explicitly selects x86_64 roots (the archive also
+contains foreign architectures) and includes the archived CentOS oVirt 4.4
+repository. That repository supplies the oVirt wrapper packages for the
+renamed Open vSwitch 2.11 runtime, matching production's package arrangement.
+Earlier failed probes are retained separately, without acceptance receipts.
+The completed set contains 722 distinct NEVRAs, all signed and with no
+conflicting content for the same NEVRA. The VDSM, libvirt and QEMU source
+builds match the production pins. Its accepted manifest SHA-256 is
+`1db8a69d27c210b2ce817e767ce901f6f3c127629e147804a865723421d1b35e`.
+
+`lab/verify_legacy_packages.py` copies download-only transaction files into
+retained storage before any later DNF transaction. It verifies every RPM
+signature, architecture and core source build. `lab/install_legacy_packages.py`
+requires the reviewed manifest, checks its retained files before and after
+installation, and permits only the credential-free EL8 builder. Workload
+services remain masked until the host is copied to quarantine. Package
+acceptance alone does not prove installation, a matching running kernel,
+enrollment or coexistence with the EL9 fixtures.
 
 ## Production gate
 
