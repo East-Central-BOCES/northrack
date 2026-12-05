@@ -35,6 +35,10 @@ runbook, and validates the reports during cluster recovery acceptance.
   RPMs off-host in the operator's local Sync directory.
 - [x] Recover the standalone candidate from a cold disk copy, preserving
   inventory, CA identity and the running workload's boot ID/data witness.
+- [x] Prepare the custom 4.5.6 HA appliance, disposable replica-three HA
+  volume and unique deployment fixture for the native rehearsal.
+- [ ] Complete the native hosted-engine restore and secondary HA enrollment,
+  then exercise Engine failover with the running workload witness.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.

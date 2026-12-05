@@ -18,7 +18,7 @@ from engine_restore_vm import validate_network
 
 MANIFEST = '3752793e6745b1ada9cc092831934556f0cfd65338dcf40d2b70ec87270a6edd'
 SOURCE = '2bda4e4bfe1fba2a2e5691b4960d4282c7fd731f'
-NODES = {'el9a': 21, 'el9b': 22, 'el9c': 23}
+NODES = {'el9a': 21, 'el9b': 22, 'el9c': 23, 'el9d': 24}
 
 
 def ssh(address, command, accept=False):
@@ -38,7 +38,8 @@ def cloud(name, key):
                 {'path': '/etc/hosts', 'permissions': '0644', 'content':
                  '127.0.0.1 localhost\n::1 localhost\n172.31.241.10 ovirt-mgr.ecboces.org ovirt-mgr\n'
                  '172.31.241.21 el9a.rehearsal.test el9a\n172.31.241.22 el9b.rehearsal.test el9b\n'
-                 '172.31.241.23 el9c.rehearsal.test el9c\n'},
+                 '172.31.241.23 el9c.rehearsal.test el9c\n'
+                 '172.31.241.24 el9d.rehearsal.test el9d\n'},
                 {'path': '/etc/resolv.conf', 'permissions': '0644', 'content': '# Offline compatibility lab\n'},
                 {'path': '/etc/ssh/sshd_config.d/00-compat.conf', 'permissions': '0644',
                  'content': 'PasswordAuthentication no\nPermitRootLogin no\n'},
@@ -132,6 +133,12 @@ def prepare(name):
             producer.stdout.close()
         if producer.wait():
             raise RuntimeError('Fixture source transfer failed')
+    if name == 'el9d':
+        # The retained compatibility source archive predates the HA fixture.
+        # Replace only its lab bootstrap helper, leaving promoted provisioning intact.
+        helper = Path(__file__).with_name('prepare_compat_host.py')
+        run(*ssh(address, 'sudo -n tee /opt/northrack-compat/lab/prepare_compat_host.py >/dev/null'),
+            input=helper.read_text())
     run(*ssh(address, 'sudo -n python3 /opt/northrack-compat/lab/prepare_compat_host.py ' + shlex.quote(name)))
     result = run(*ssh(address, 'sudo -n cat /var/lib/northrack/compatibility-ready.json'))
     (STATE / (name + '-ready.json')).write_text(result.stdout)

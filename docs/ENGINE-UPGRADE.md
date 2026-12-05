@@ -643,6 +643,62 @@ The pre-setup checkpoint is a 4.5.6 OS with restored 4.4 data, not a bootable
 4.4 rollback image. A cold standalone disk exercise must not be presented
 as hosted-engine failover or a supported production downgrade.
 
+### Native HA lab preparation
+
+The rehearsal uses a fresh deployment fixture, `nr-compat-el9d`, and keeps
+the existing workload and the original three Gluster brick hosts in place.
+The HA role targets the existing level-4.7 `nr-compat-workload` cluster.
+The custom appliance uses an 8 GiB Engine VM and a 105 GiB virtual disk.
+The role uses the lab's existing Engine name and final quarantine address.
+Its configured gateway is the quarantine bridge, whose forwarding guard
+blocks connections outside that network. The temporary nested NAT also
+has an allowlist for the four existing test hosts.
+
+`lab/build_ha_appliance.sh` copied the powered-off package builder and used
+`lab/clean_ha_appliance.sh` to validate its unconfigured state, retained RPM
+set, and local repository. It reset the copied OS's cloud-init, network,
+and SSH identity. The standalone 100 GiB qcow2 passed its image checks.
+The artifact SHA-256 is
+`d488be1ee8ed58337437c4901aecc51e4424bb2199c51a257dfccb982618d29e`.
+The artifact passed the transfer checksum on el9d. The fresh host passed the
+promoted provisioning workflow using VDSM `4.50.6.1-1.el9`.
+
+`lab/prepare_ha_storage.py` verified the three HDD image paths, guest disk
+serials and XFS mount identities before their online resize to 128 GiB.
+All three filesystems retained their UUIDs. The new `nr-compat-ha` Gluster
+volume is started with three HDD bricks and automatic client quorum.
+El9d mounted it read-only through the storage VLAN in a private mount
+namespace and reported 126 GiB available.
+The workload remains on its original SSD volume.
+After the storage change, the workload returned its original boot ID and
+the expected hash of its 4 MiB witness. The volume and fixture receipts are
+retained in the operator's Sync evidence directory.
+
+`lab/stage_native_ha_rehearsal.py` waits for the deployment fixture and
+appliance receipts, then transfers the appliance and starts the installed
+hosted-engine Ansible role. Stage the reviewed `tools/prepare_enrollment.py`
+in `/opt/northrack-compat/tools` on the fresh fixture before its bootstrap
+service starts. `lab/check_ha_bootstrap.py` checks the actual temporary VM's
+NIC, DHCP lease, RPM version, and blocked routes at the native pre-restore
+pause. `lab/release_ha_restore.py` then stages and rechecks the backup, uses
+the same checksum-guarded lab OVN correction, and confirms the standalone
+Engine is off and the workload witness still matches before releasing the
+pause. Inspect the native installer and HA state before any retry.
+
+The installed prefix check requires a gateway route before it creates the
+nested bridge. A main-table route for the subnet caused libvirt to report
+an overlap. The rehearsal uses a policy route only for `192.168.222.1`
+through the quarantine bridge. Native network activation passed with this
+rule, and the kernel selects the local bridge address once it exists.
+The release helper removes the temporary policy route before backup restore.
+
+The installer initially ran as `initrc_t` and `virsh net-define` failed to
+open its generated network file. Relabeling that file alone did not fix the
+failure. The same command passed with the disposable fixture's authorized
+interactive sudo context, `unconfined_t`, while SELinux stayed enforcing.
+The native installer unit now explicitly matches that context. The MAAS
+first-boot provisioning service retains its separately tested context.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
