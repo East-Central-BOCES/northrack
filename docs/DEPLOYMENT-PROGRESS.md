@@ -18,7 +18,9 @@ runbook, and validates the reports during cluster recovery acceptance.
 - [x] Approve and retain the private off-host Engine recovery copy.
 - [x] Boot a fresh Engine package builder on north32 and verify public access
   plus blocked connections to production services.
-- [ ] Accept and retain the exact Engine 4.5.6 rehearsal package set.
+- [x] Accept and retain the exact Engine 4.5.6 rehearsal package set.
+- [x] Restore the private backup's databases and files in isolation and
+  reconcile its inventory against the backup recovery point.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
@@ -102,3 +104,20 @@ The cluster health timer is not enabled before topology acceptance. See
 The operational steps are in `docs/GLUSTER-RECOVERY-RUNBOOK.md`. Its targeted
 SHD procedure follows the lab-tested repair and requires physical-cluster
 acceptance before production use.
+
+The isolated Engine builder accepted 1,022 signed RPMs. All core Engine
+binaries, including setup, backup, proxies and the Python library, come from
+`ovirt-engine-4.5.6-1.el9.src.rpm`. The accepted manifest SHA-256 is
+`48c391a6126c9ac5bd1dd56a6f81759f741d7ee8d3ef8517d323d4acbbd9e893`.
+It is retained in the builder at `/var/lib/northrack-engine-rpms-456-complete`.
+Earlier probes were rejected or stopped without installing Engine packages.
+
+The local-only Engine installation passed. A separate quarantine VM restored
+the approved backup in 34.5 seconds, with 26 VM records, all 3 hosts and all
+7 storage domains. The extra VM now in production was created after the
+backup. A cold restored checkpoint is retained before application setup.
+The rehearsal identified legacy RC2 PKCS#12 encryption; all 11 copied bundles
+were converted to AES with their certificate/key/chain/key-alias identities
+verified. Setup also requires an explicit certificate-renewal choice. These
+findings are recorded in `docs/ENGINE-UPGRADE.md`; no production PKI or Engine
+configuration was changed.

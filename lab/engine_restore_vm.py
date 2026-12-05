@@ -81,12 +81,15 @@ def main():
              '172.31.241.10 ovirt-mgr.ecboces.org ovirt-mgr\n'},
             {'path': '/etc/resolv.conf', 'permissions': '0644',
              'content': '# Isolated Engine rehearsal: no external DNS\n'},
+            {'path': '/etc/sysctl.d/90-rehearsal-isolation.conf', 'permissions': '0644',
+             'content': 'net.ipv6.conf.all.accept_ra=0\nnet.ipv6.conf.default.accept_ra=0\n'
+                        'net.ipv6.conf.all.autoconf=0\nnet.ipv6.conf.default.autoconf=0\n'},
         ],
+        'runcmd': [['sysctl', '--system']],
     }
     networking = {'version': 2, 'ethernets': {'lab0': {
         'match': {'macaddress': MAC}, 'set-name': 'lab0', 'dhcp4': False, 'dhcp6': False,
-        'accept-ra': False, 'addresses': ['172.31.241.10/24'], 'routes': [],
-        'nameservers': {'addresses': []}}}}
+        'addresses': ['172.31.241.10/24']}}}
     with tempfile.TemporaryDirectory(dir=STATE) as directory:
         staging = Path(directory)
         (staging / 'user-data').write_text('#cloud-config\n' + yaml.safe_dump(cloud))

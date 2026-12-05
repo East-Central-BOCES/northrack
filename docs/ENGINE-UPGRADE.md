@@ -19,7 +19,9 @@ an off-host copy in the local Sync workspace. It was copied to
 `artifacts/engine-upgrade/20261204/engine.backup` outside this Git repository.
 The local copy matched the source SHA-256 and has mode 0600 in a mode-0700
 directory. Integrity verification and off-host retention are complete;
-the isolated restore test remains pending.
+the isolated database restore test has now passed. Application setup and
+authenticated management, host coexistence and hosted-engine HA remain
+separate gates.
 
 ## Rehearsal procedure
 
@@ -108,6 +110,12 @@ alone is not acceptance: require a completed signature check, manifest and
 `ACCEPTED` receipt, then review the resolved component versions before
 installing. Do not promote this rehearsal set as a deployment release.
 
+Package acceptance completed: 1,022 RPM signatures verified, no signature
+failures, and only `ovirt-engine-4.5.6-1.el9.src.rpm` among core Engine source
+builds. The accepted manifest SHA-256 is
+`48c391a6126c9ac5bd1dd56a6f81759f741d7ee8d3ef8517d323d4acbbd9e893`.
+This establishes package integrity and availability, not Engine compatibility.
+
 `lab/install_engine_builder.sh` requires a reviewed manifest hash, verifies
 every retained file, installs only from the local accepted repository, and
 keeps the unconfigured Engine service masked. `lab/engine_restore_vm.py`
@@ -120,6 +128,87 @@ step after verifying the running clone's actual isolation.
 Read-only production inventory for restoration comparison: 27 VM records,
 3 host records and 7 storage-domain records. These are database inventory
 counts, including records that may not represent running resources.
+
+## Isolated restore evidence
+
+The fresh local-only Engine installation passed and retained all 1,022
+accepted RPMs. Engine remained masked and unconfigured until the quarantine
+guest passed its live isolation checks. The final cloud-init seed completed
+with no errors or recoverable warnings. Empty DNS lists were rejected by
+cloud-init's network parser, so the seed omits DNS and route declarations;
+it also clears resolv.conf and disables IPv6 router advertisements through
+sysctl. The installed guest had no default route, external DNS or reachable
+production/public test endpoints before the private backup was copied.
+
+The private backup was SHA-256 verified on north32 and again in the guest.
+Engine 4.5.6's backup tool verified and restored all included databases and
+files in 34.5 seconds. Inventory was 26 VM records, 3 hosts and 7 storage
+domains. All VM identities matched production except a test VM created at
+21:37 UTC, after the source backup's 18:08 UTC timestamp. This difference
+matches the backup's recovery point; it is not a missing pre-backup VM.
+
+The cold, restored checkpoint is
+`/var/lib/libvirt/images/nr-engine-rehearsal/restore.qcow2` on north32.
+QEMU's image check passed. The schema/setup rehearsal uses a new
+`restore-upgrade.qcow2` overlay, and libvirt's live XML confirms the intended
+backing chain. This is a pre-schema checkpoint for repeating the rehearsal;
+it does not establish production rollback or hosted-engine HA recovery.
+
+The connected builder is powered off and never received the backup. Private
+restore and setup logs stay under `/root/northrack-engine-rehearsal` in the
+quarantined guest. The backup also remains privately staged under north32's
+root-only rehearsal state directory. No private backup or logs are committed
+to Git. Do not attach either restored disk to a connected lab network.
+
+`lab/restore_engine_backup.py` performs the guarded restoration.
+`lab/setup_restored_engine.py` checks isolation again and uses only the local
+accepted repository with `engine-setup --offline`. It preserves native
+internal authentication by disabling the optional Keycloak introduction.
+Public repository configurations are retained privately during setup and
+restored afterward. Local API TLS, authenticated management, exact old/new
+host behavior and a self-hosted HA cutover remain distinct acceptance items.
+
+### PKCS#12 compatibility discovered by the rehearsal
+
+The first application setup attempt stopped during certificate extraction:
+OpenSSL reported unsupported `RC2-40-CBC` encryption in the copied PKCS#12
+bundles. The backup restored correctly; container encryption prevented
+setup from extracting the copied keys and certificates. A credential-suppressed
+legacy-provider read succeeded. This matches the [OpenSSL PKCS#12
+documentation](https://docs.openssl.org/3.6/man1/openssl-pkcs12/) and an
+[earlier oVirt restore report](https://lists.ovirt.org/archives/list/users@ovirt.org/thread/YI647H7YWRHJKDXNP4DJDEHU4ZWKCHY2/).
+
+The failed overlay is retained as `restore-upgrade.qcow2`. A clean second
+overlay, `restore-upgrade-attempt2.qcow2`, was created from the unchanged
+pre-schema checkpoint. `lab/modernize_engine_p12.py` repackaged all 11 copied
+bundles with AES-256-CBC and SHA256 MACs. It verified identical certificate
+fingerprints, key public identities, certificate chains and key aliases
+before replacing any bundle. Original bundles remain in the guest's private
+`original-p12` directory. No production keys, certificates or crypto settings
+were changed.
+
+Legacy reading is confined to the conversion command. Plaintext key material
+is held in process memory and a seekable memory file descriptor for OpenSSL;
+it is not written to a temporary plaintext key file or printed. The resulting
+bundles are readable by the default OpenSSL configuration. The second setup
+attempt starts from the clean restored database with these converted copies.
+
+Setup then required an explicit PKI renewal choice. Unattended defaults
+declined both renewal and skipping renewal, so that attempt stopped during
+environment customization. The guarded helper now supplies
+`OVESETUP_PKI/renew=bool:True` for the clone and records the CA before setup.
+Acceptance requires the CA public key and subject to remain unchanged. Any
+CA certificate renewal is recorded separately from those key/identity checks.
+Production certificate renewal has not been performed or approved by this
+rehearsal.
+
+All three existing hosts report the same stack through Engine inventory:
+RHEL 8.4 (`34.el8`), VDSM `4.40.80.6`, libvirt `7.0.0-14.1.el8`, and kernel
+`4.18.0-305.7.1.el8_4.x86_64`. The upgrade guide describes EL8.6 or later for
+4.5 hosts. Therefore generic EL8/EL9 release support is insufficient to
+approve coexistence with these exact old hosts. Rehearse their VDSM behavior
+and determine any required host update before the production maintenance
+procedure is selected. An EL8.10 guest alone would not represent this stack.
 
 ## Production gate
 
