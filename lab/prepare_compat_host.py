@@ -21,7 +21,7 @@ def output(*args):
 
 
 def main(name):
-    number = {'el9a': 21, 'el9b': 22}[name]
+    number = {'el9a': 21, 'el9b': 22, 'el9c': 23}[name]
     if (os.geteuid() or socket.gethostname().split('.')[0] != name
             or Path('/sys/class/net/eth0/address').read_text().strip() != f'52:54:00:ec:46:{number:02x}'
             or output('systemd-detect-virt', '--vm') != 'kvm'):

@@ -29,13 +29,16 @@ runbook, and validates the reports during cluster recovery acceptance.
   its second preflight run makes no changes and all managed-host checks pass.
 - [x] Verify an EL8 production-core fixture and EL9 fixtures remain Up together,
   with connected EL9 peers, under the documented lab-only control-port exception.
-- [ ] Prove existing EL8 host coexistence and disposable VM operations.
+- [x] Verify old/new fixture coexistence and disposable VM storage, migration,
+  guest reboot and graceful shutdown/start under the candidate Engine.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
 - [ ] Deploy north31 and north35 using the accepted shared release.
 - [ ] Enroll the new hosts and configure their Gluster storage explicitly.
 - [ ] Validate disposable VM storage, migration, restart and Engine HA.
+- [ ] Archive the isolated rehearsal and retain its Engine packages before
+  removing the lab domains for physical north32 enrollment.
 - [x] Verify end-to-end TLS syslog transport to the selected collector.
 - [x] Deliver the Gluster recovery runbook.
 - [ ] Validate health reports during cluster disconnect/heal/recovery tests.
@@ -196,5 +199,37 @@ for 60 seconds and both EL9 peers reported connected membership. A bounded
 listener test proved brick port 55000 is reachable through the storage VLAN
 and blocked through management; the listener stopped and wrote no storage data.
 This control exception is a candidate for the explicit cluster configuration
-procedure, not a promoted production firewall change. Volume and workload
-tests remain outstanding.
+procedure, not a promoted production firewall change. Subsequent volume and
+workload acceptance is recorded below.
+
+## Disposable workload acceptance
+
+The next phase passed on north32's isolated lab. A third EL9 fixture used the
+same promoted source and accepted host RPMs. The three EL9 registrations now
+use a separate `nr-compat-workload` data center/cluster; the legacy fixture
+remains in its original lab data center and was not assigned the new storage.
+The replica-three `nr-compat-vm` volume uses all three storage-VLAN addresses
+and the disposable SSD brick subdirectories. No provisioning format flag or
+physical disk layout changed.
+
+The Rocky 9.9 workload passed boot, a 4 MiB fsynced file write, live migration
+from el9a to el9b and el9c, a guest reboot, and graceful shutdown/start back on
+el9a. Every data check matched the independently calculated SHA-256. Migration
+preserved the guest boot ID; the reboot and shutdown/start each changed it.
+Actual QEMU options are `cache=none`, `error_policy=stop`, `io=threads`, using
+qcow2 over the mounted Gluster filesystem and machine `pc-q35-rhel8.6.0`.
+
+All four old/new fixtures remained Up. The storage domain is Active, each EL9
+host has two connected peers, and all nine self-heal clients are connected.
+Backlog and split-brain counts are zero on every replica. No network faults
+were injected. This proves the tested software/lifecycle behavior on nested
+VMs on one physical host; physical fault-domain acceptance, Engine HA,
+rollback and live monitoring acceptance remain gates. The workload is left
+running on el9a with its data witness for subsequent management rehearsal.
+
+Volume setup now validates storage-address aliases on every peer, following a
+stopped attempt that exposed asymmetric registration. Empty failed-create
+metadata was retained at `nr-compat-vm.failed-create1` on el9a. The initial
+key-generation permission failure was resolved with a canonical SSH path,
+and a libvirt weak-reference diagnostic was corrected before explicitly
+continuing the same VM/data witness. No partial job was recorded as complete.

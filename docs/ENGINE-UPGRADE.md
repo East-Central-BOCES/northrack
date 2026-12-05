@@ -461,6 +461,89 @@ Sanitized receipts are retained in the local Sync evidence directory; both
 connected package builders are powered off. The restored Engine and three
 compatibility fixtures remain on quarantine-only networks.
 
+## Disposable workload rehearsal
+
+`lab/compatibility_host.py` now also creates `el9c` (172.31.241.23). It passed
+the same promoted provisioning source, accepted host manifest and native LVM
+enrollment preparation as el9b. `lab/prepare_compat_datacenter.py` moved only
+the empty EL9 registrations, through maintenance, into a new data center and
+cluster named `nr-compat-workload` at level 4.7. The legacy fixture remains in
+its original level-4.6 cluster/data center. This prevents the legacy fixture
+from being assigned the new disposable storage; it does not test Gluster 8
+client access to Gluster 11 volumes.
+
+Gluster management was enabled at the explicit pool stage after all three
+EL9 hosts enrolled. The peer-only TCP 24007 experiment was extended to the
+three management addresses. Every host then registered every other storage
+address. The first volume-create attempt demonstrated that registration from
+only el9a is insufficient: the other nodes could not recognize el9a's storage
+address. No volume was created. Its empty `.glusterfs` and volume-id metadata
+on el9a were preserved by renaming only the verified disposable directory to
+`/storage/ssd1/brick/nr-compat-vm.failed-create1`. The script refuses arbitrary
+existing contents and does not automate deletion of failed brick metadata.
+
+`lab/compat_storage.py` validates all storage aliases and connected peers,
+rediscovers the mounted devices, and creates `nr-compat-vm` with three full
+replicas at the 172.31.242.21/22/23 SSD brick paths. It uses the packaged
+`virt` option group, automatic client quorum and VDSM ownership. It does not
+format devices or use a force flag. The Gluster storage domain became Active
+only in the new workload data center. Default Gluster services remain disabled
+on management; the narrow control exceptions do not open brick/data ports.
+
+`lab/compat_workload.py` uses the already-pinned official Rocky 9.9 cloud
+image, with its SHA-256 reverified after transfer into quarantine. Imageio
+upload verifies TLS against the copied Engine CA and reads the qcow2 image
+through the installed imageio/NBD client. The workload has one sparse 10 GiB
+disk, 2 GiB RAM, two vCPUs and static address 172.31.241.50 without a gateway.
+Its ephemeral SSH key stays inside the clone under `/root/.ssh/`.
+
+The independently calculated 4 MiB data witness is
+`2b07811057df887086f06a67edc6ebf911de8b6741156e7a2eb1416a4b8b1b2e`.
+The guest fsyncs both file and parent directory before returning the first
+acknowledgment. Subsequent checks read and hash the existing file.
+
+| Test | Placement | Boot identity | Data result |
+| --- | --- | --- | --- |
+| Initial boot and fsynced write | el9a | Baseline recorded | Match |
+| Live migration | el9b | Unchanged | Match |
+| Live migration | el9c | Unchanged | Match |
+| Guest OS reboot | el9c | Changed | Match |
+| Graceful shutdown and new start | el9a | Changed again | Match |
+
+Authenticated libvirt XML records machine `pc-q35-rhel8.6.0` and a qcow2 disk
+using the mounted Gluster filesystem. Its actual driver settings are
+`cache=none`, `error_policy=stop`, and `io=threads`, matching the previously
+recorded production disk settings. No guest or storage-network faults were
+injected during this phase.
+
+The runner initially stopped after upload when key generation in its private
+state directory returned Permission denied. Generating the workload-only key
+in the standard SSH directory with native labels succeeded; SELinux remained
+enforcing and no second disk/upload was needed. A diagnostic then
+lost a weak reference to its temporary libvirt connection. Keeping the
+authenticated connection alive fixed XML capture. An explicit continuation
+used the same VM and previously recorded data witness. Historical failed
+units and completed observations are retained; partial operations never
+produced a lifecycle acceptance receipt.
+
+`lab/compat_postcheck.py` passed after the lifecycle test. All four fixtures
+were Up, the domain remained Active and was absent from the legacy data
+center, all nine expected heal clients were connected, and each replica
+reported zero backlog and split-brain entries. It reuses the monitoring
+parser without enabling a timer or forwarding from quarantine. The extended
+coexistence verifier also passed a 60-second check with two expected peers on
+each EL9 host. The local regression suite discovers 94 tests: 90 pass, with
+the four previously Engine-validated Jinja guards skipped locally.
+
+The workload remains Up on el9a with its witness file. Both public package
+builders remain powered off. Sanitized receipts are copied to the local Sync
+evidence directory. This is a software/normal-operation rehearsal on nested
+VMs sharing one physical host; it does not establish independent hardware
+redundancy or replace Engine HA and rollback testing. Finish that rehearsal,
+retain its recovery material and package set off-host, then archive/remove
+only the named lab domains before physical north32 enrollment. The generic
+enrollment preflight deliberately refuses hosts with defined VMs.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the

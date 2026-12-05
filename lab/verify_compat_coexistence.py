@@ -15,11 +15,15 @@ EXPECTED = {'nr-compat-el9a': ('el9a.rehearsal.test', 'vdsm-4.50.6.1-1.el9'),
 
 
 def memberships_healthy(memberships):
-    allowed = {'el9a': {'el9b.rehearsal.test', '172.31.241.22', '172.31.242.22'},
-               'el9b': {'el9a.rehearsal.test', '172.31.241.21', '172.31.242.21'}}
-    return set(memberships) == set(allowed) and all(
-        len(peers) == 1 and peers[0]['connected'] and peers[0]['state_number'] == '3'
-        and peers[0]['hostname'] in allowed[name] for name, peers in memberships.items())
+    names = set(memberships)
+    if names not in ({'el9a', 'el9b'}, {'el9a', 'el9b', 'el9c'}):
+        return False
+    aliases = {alias: name for name, number in [('el9a',21),('el9b',22),('el9c',23)]
+               for alias in (name+'.rehearsal.test','172.31.241.'+str(number),'172.31.242.'+str(number))}
+    return all(len(peers)==len(names)-1
+        and all(p['connected'] and p['state_number']=='3' for p in peers)
+        and {aliases.get(p['hostname']) for p in peers}==names-{name}
+        for name,peers in memberships.items())
 
 
 def peers(name):
@@ -38,7 +42,11 @@ def main():
     import ovirtsdk4
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--reactivate-el9b', action='store_true')
+    parser.add_argument('--three-hosts', action='store_true')
     args = parser.parse_args()
+    expected = dict(EXPECTED)
+    if args.three_hosts:
+        expected['nr-compat-el9c'] = ('el9c.rehearsal.test', 'vdsm-4.50.6.1-1.el9')
     if os.geteuid():
         raise SystemExit('Run as root in the quarantined Engine')
     os.umask(0o077)
@@ -49,12 +57,12 @@ def main():
             username='admin@internal', password=(PRIVATE / 'clone-admin-password').read_text().strip(),
             ca_file='/etc/pki/ovirt-engine/ca.pem', timeout=120) as connection:
         hosts = connection.system_service().hosts_service()
-        known = {h.name: h for h in hosts.list() if h.name in EXPECTED}
-        if set(known) != set(EXPECTED):
-            raise SystemExit('Expected exactly the three prepared lab fixtures')
+        known = {h.name: h for h in hosts.list() if h.name in expected}
+        if set(known) != set(expected):
+            raise SystemExit('Expected exactly the prepared lab fixtures')
         for name, host in known.items():
             previous = json.loads((PRIVATE / (name.removeprefix('nr-compat-') + '-enrollment.json')).read_text())
-            if host.id != previous['host_id'] or host.address != EXPECTED[name][0]:
+            if host.id != previous['host_id'] or host.address != expected[name][0]:
                 raise SystemExit('Fixture identity differs from its enrollment receipt')
         target = known['nr-compat-el9b']
         if args.reactivate_el9b and target.status.value != 'up':
@@ -74,10 +82,11 @@ def main():
                 if stable is None:
                     stable = time.monotonic()
                 if time.monotonic() - stable >= 60:
-                    memberships = {name: peers(name + '.rehearsal.test') for name in ('el9a', 'el9b')}
+                    memberships = {name.removeprefix('nr-compat-'): peers(address)
+                                   for name,(address,version) in expected.items() if name.startswith('nr-compat-el9')}
                     if memberships_healthy(memberships):
                         for host in actual:
-                            if host.version.full_version != EXPECTED[host.name][1]:
+                            if host.version.full_version != expected[host.name][1]:
                                 raise SystemExit('Reported VDSM core version differs from the fixture')
                         result = {'status': 'PASS', 'stage': 'sustained-old-new-management-and-el9-peering',
                                   'stable_seconds': 60,

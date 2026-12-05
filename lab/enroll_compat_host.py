@@ -13,20 +13,23 @@ import ovirtsdk4.types as types
 import yaml
 from restore_engine_backup import PRIVATE, isolation
 
-NODES = {'el9a': 21, 'el9b': 22, 'el8a': 31}
+NODES = {'el9a': 21, 'el9b': 22, 'el9c': 23, 'el8a': 31}
 MANIFEST = '3752793e6745b1ada9cc092831934556f0cfd65338dcf40d2b70ec87270a6edd'
 LEGACY_MANIFEST = '86e3c6738b39baa7003fc722a92ac514ddbb050c3105ae2848a97b3e2d66267a'
 
 
-def main(name, reinstall=False):
+def main(name, reinstall=False, workload=False):
     if os.geteuid():
         raise SystemExit('Run as root in the isolated restored Engine')
     os.umask(0o077)
     isolation()
     legacy = name == 'el8a'
+    if workload and legacy:
+        raise SystemExit('The legacy fixture stays outside the workload data center')
     expected_manifest = LEGACY_MANIFEST if legacy else MANIFEST
     expected_vdsm = 'vdsm-4.40.80.6-1.el8.x86_64' if legacy else 'vdsm-4.50.6.1-1.el9.x86_64'
-    cluster_name = 'nr-compat-el8' if legacy else 'nr-compat-el9'
+    cluster_name = 'nr-compat-workload' if workload else ('nr-compat-el8' if legacy else 'nr-compat-el9')
+    center_name = 'nr-compat-workload' if workload else 'nr-compat'
     minor = 6 if legacy else 7
     fqdn = name + '.rehearsal.test'
     address = f'172.31.241.{NODES[name]}'
@@ -51,14 +54,15 @@ def main(name, reinstall=False):
     # Only this fresh lab cluster receives the storage-zone post-deploy hook.
     hook = Path('/etc/ovirt-engine/ansible/ovirt-host-deploy-post-tasks.yml')
     tasks = [{'name': 'Retain isolated compatibility storage firewall boundary',
-              'when': "host_deploy_cluster_name | default('') == 'nr-compat-el9'",
+              'when': "host_deploy_cluster_name | default('') in ['nr-compat-el9', 'nr-compat-workload']",
               'block': [
                   {'name': 'Allow Gluster on storage', 'ansible.posix.firewalld':
                    {'zone': 'storage', 'service': 'glusterfs', 'state': 'enabled', 'permanent': True, 'immediate': True}},
                   {'name': 'Keep Gluster closed on management', 'ansible.posix.firewalld':
                    {'zone': 'public', 'service': 'glusterfs', 'state': 'disabled', 'permanent': True, 'immediate': True}}]}]
     content = yaml.safe_dump(tasks, sort_keys=False)
-    if hook.exists() and hook.read_text() != content:
+    old_tasks = [{**tasks[0], 'when': "host_deploy_cluster_name | default('') == 'nr-compat-el9'"}]
+    if hook.exists() and hook.read_text() not in (content, yaml.safe_dump(old_tasks, sort_keys=False)):
         raise SystemExit('An existing deployment hook requires review before replacement')
     hook.parent.mkdir(parents=True, exist_ok=True)
     hook.parent.chmod(0o755)
@@ -74,17 +78,17 @@ def main(name, reinstall=False):
         if cpu_name not in {item.name for item in level.cpu_types}:
             raise SystemExit('Engine does not advertise the fixture CPU family at the selected level')
         centers = system.data_centers_service()
-        found = centers.list(search='name=nr-compat')
-        dc = found[0] if found else centers.add(types.DataCenter(name='nr-compat',
+        found = centers.list(search='name=' + center_name)
+        dc = found[0] if found else centers.add(types.DataCenter(name=center_name,
             description='Isolated old/new host compatibility rehearsal', local=False,
-            version=types.Version(major=4, minor=6)))
+            version=types.Version(major=4, minor=7 if workload else 6)))
         clusters = system.clusters_service()
         found = clusters.list(search='name=' + cluster_name)
         cluster = found[0] if found else clusters.add(types.Cluster(name=cluster_name,
             description='Disposable VDSM compatibility hosts', data_center=types.DataCenter(id=dc.id),
             cpu=types.Cpu(type=cpu_name, architecture=types.Architecture.X86_64),
             version=types.Version(major=4, minor=minor), switch_type=types.SwitchType.LEGACY,
-            firewall_type=types.FirewallType.FIREWALLD, virt_service=True, gluster_service=True))
+            firewall_type=types.FirewallType.FIREWALLD, virt_service=True, gluster_service=not workload))
         if cluster.data_center.id != dc.id or cluster.cpu.type != cpu_name or cluster.version.minor != minor:
             raise SystemExit('Lab cluster has an unexpected data center, CPU or compatibility level')
         hosts = system.hosts_service()
@@ -135,5 +139,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('name', choices=NODES)
     parser.add_argument('--reinstall', action='store_true')
+    parser.add_argument('--workload-cluster', action='store_true')
     args = parser.parse_args()
-    main(args.name, args.reinstall)
+    main(args.name, args.reinstall, args.workload_cluster)

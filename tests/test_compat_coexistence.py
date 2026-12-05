@@ -34,3 +34,11 @@ class PeerAcceptanceTests(unittest.TestCase):
         peers = self.healthy()
         peers['el9b'].append(copy.deepcopy(peers['el9b'][0]))
         self.assertFalse(memberships_healthy(peers))
+
+    def test_replica_three_requires_every_expected_peer(self):
+        names = ('el9a','el9b','el9c')
+        peers = {name:[{'hostname':other+'.rehearsal.test','connected':True,'state_number':'3'}
+                       for other in names if other!=name] for name in names}
+        self.assertTrue(memberships_healthy(peers))
+        peers['el9c'].pop()
+        self.assertFalse(memberships_healthy(peers))
