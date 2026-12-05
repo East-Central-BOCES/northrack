@@ -14,6 +14,8 @@ def command(*args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('config', type=Path)
+    parser.add_argument('--engine-managed', action='store_true',
+                        help='Use VDSM authentication after Engine configures libvirt SASL')
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
     release = Path('/etc/os-release').read_text()
@@ -26,7 +28,13 @@ def main():
     ssh = command('/usr/sbin/sshd', '-T', '-C', 'user=root,host=test,addr=172.31.231.1')
     checks['password_login_disabled'] = ssh.returncode == 0 and 'passwordauthentication no' in ssh.stdout.splitlines()
     if config['role'] == 'host':
-        checks['libvirt_local'] = command('virsh', '--connect', 'qemu:///system', 'list', '--all').returncode == 0
+        if args.engine_managed:
+            libvirt = command('python3', '-c',
+                'from vdsm.common import libvirtconnection; '
+                'connection=libvirtconnection.get(); connection.listAllDomains()')
+        else:
+            libvirt = command('virsh', '--connect', 'qemu:///system', 'list', '--all')
+        checks['libvirt_local'] = libvirt.returncode == 0
         for name in ('glusterd', 'firewalld', 'cockpit.socket', 'chronyd'):
             checks['service_' + name] = command('systemctl', 'is-active', name).stdout.strip() == 'active'
         interface = config['storage_interface']
@@ -44,7 +52,8 @@ def main():
             checks['brick_context_' + disk['mount']] = context.returncode == 0 and 'glusterd_brick_t' in context.stdout
     state = Path('/var/lib/northrack/provisioned.json')
     checks['successful_configuration_recorded'] = state.is_file() and json.loads(state.read_text())['configuration'] == config
-    print(json.dumps({'checks': checks, 'passed': all(checks.values())}, indent=2))
+    print(json.dumps({'checks': checks, 'passed': all(checks.values()),
+                      'verification_context': 'engine-managed' if args.engine_managed else 'standalone'}, indent=2))
     return 0 if all(checks.values()) else 1
 
 

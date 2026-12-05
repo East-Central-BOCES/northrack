@@ -23,6 +23,9 @@ runbook, and validates the reports during cluster recovery acceptance.
   reconcile its inventory against the backup recovery point.
 - [x] Complete candidate Engine 4.5.6 setup on Rocky 9.9 and verify TLS,
   authenticated API access and preserved CA identity.
+- [x] Enroll an isolated EL9 fixture with the exact promoted host package set;
+  Engine reports it Up and managed-host checks pass.
+- [ ] Prove existing EL8 host coexistence and disposable VM operations.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
@@ -131,3 +134,25 @@ The shared configuration table contains 19 VMs, 2 templates and 5 instance
 types. All their API identities match the restored database. The environment
 still needs exact old/new-host coexistence and hosted-engine HA/rollback
 rehearsal before a production maintenance procedure can be approved.
+
+## Host compatibility evidence
+
+The isolated `nr-compat-el9a` fixture passed promoted provisioning and all
+standalone readiness checks. Engine 4.5.6 then enrolled it successfully in
+the separate `nr-compat-el9` cluster at compatibility level 4.7 using the
+advertised `Intel Haswell Family` CPU profile. Engine reports it Up and
+reports VDSM `4.50.6.1-1.el9`. Installed libvirt is `11.10.0-19.el9_9`, QEMU
+is `10.1.0-24.el9_9.1`, and Gluster is `11.1-1.el9s`.
+
+The test identified two corrections: standard LVM devices-file metadata
+initialization for the no-VG case, and an OVN deployment guard that must skip
+an absent central address. The OVN correction is checksum-guarded, backed up,
+and applied only to the copied Engine. Four guard regressions passed in its
+actual Ansible/Jinja environment. It is a candidate correction for review,
+not a production Engine change.
+
+All managed-host checks now pass, including storage/firewall/MTU retention.
+Post-enrollment libvirt requires VDSM authentication, so `check_host.py`
+provides an explicit `--engine-managed` mode. The standalone mode remains
+the default. Production deployment assets and the live Engine were not
+changed during this test.

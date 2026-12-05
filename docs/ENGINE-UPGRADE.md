@@ -242,6 +242,81 @@ approve coexistence with these exact old hosts. Rehearse their VDSM behavior
 and determine any required host update before the production maintenance
 procedure is selected. An EL8.10 guest alone would not represent this stack.
 
+## Host compatibility rehearsal
+
+`lab/compatibility_host.py` creates only disposable EL9 fixtures on north32.
+They attach exclusively to the quarantine management network and an isolated
+MTU-9000 storage bridge. They use the accepted host manifest
+`3752793e6745b1ada9cc092831934556f0cfd65338dcf40d2b70ec87270a6edd`
+and promoted provisioning source `2bda4e4bfe1fba2a2e5691b4960d4282c7fd731f`.
+Fixture setup supplies blank virtual disks, XFS mounts and VLAN 106 before
+calling provisioning with formatting disabled; this nested fixture does not
+replace the already-proven MAAS installation test.
+
+The quarantine permits a deliberately scoped NTP exception to north32's
+`172.31.241.1:123`. A separate `chronyd -x` service provides the hypervisor's
+current time, with `CAP_SYS_TIME` removed. The primary chronyd configuration
+is unchanged. Other host access and all external forwarding remain blocked.
+This lab-only runtime setup must be restored after a hypervisor reboot.
+
+### EL9 enrollment result
+
+`nr-compat-el9a` enrolled successfully in the new disposable cluster
+`nr-compat-el9`, compatibility 4.7. Engine advertises `Intel Haswell Family`
+at this level; the older `Intel Haswell-noTSX Family` label is not accepted.
+The Engine reports the host Up with VDSM `4.50.6.1-1.el9`. The installed
+libvirt/QEMU/Gluster versions match the new-host package set. All post-enrollment
+checks passed using the explicit `--engine-managed` checker mode.
+
+Engine configures SASL authentication for local libvirt. A bare root `virsh`
+command then fails because it supplies no credentials. VDSM's authenticated
+libvirt connection succeeds. The managed checker uses that connection;
+it does not weaken authentication to reproduce standalone behavior.
+
+### Corrections required by this test
+
+VDSM 4.50.6.1 creates a comment-only LVM devices file when no mounted host VGs
+exist. LVM 2.03.33 reports that this lacks its native `PRODUCT_UUID` metadata.
+On the fixture, `lvmdevices --update` followed by `lvmdevices --check` and
+`vdsm-tool config-lvm-filter -y` succeeded. This updates LVM's local control
+file through its standard tool; no disk was formatted and no identifier was
+embedded in deployment code. A repeatable enrollment preflight still needs
+to incorporate and validate this correction on a fresh fixture.
+
+The packaged OVN role checked only whether `ovn_central` was defined. With
+no external provider assigned and an empty central address, it still invoked
+`vdsm-tool ovn-config`; positional arguments shifted and the host's FQDN was
+treated as a tunneling network name. `lab/patch_compat_ovn.py` requires the
+exact original packaged-task SHA-256, retains its backup, and strengthens
+the two presence guards for missing/null/empty/omitted values. Valid IPv4
+and IPv6 settings remain enabled. Four regression tests passed in the
+Engine's actual Jinja environment. An earlier [oVirt issue report](https://lists.ovirt.org/archives/list/users@ovirt.org/thread/FSGWGSNKABHU45DNJQPBY4HIHR6QUFSU/)
+describes the same absent-provider failure. Only the isolated Engine is
+patched; production use requires the final reviewed maintenance procedure.
+
+The original task SHA-256 is
+`008e4cc4c0b15f70b1eaf34ceebe3691c6a8cfbb79e5a7beac71ba9db7bc4e86`;
+the corrected task is
+`407fb918758bcc3ebf0bcefacc0f5d911853a954a554ec69b72ec0a1e0eaaf09`.
+Private patch/enrollment receipts are under the cloned Engine's rehearsal
+directory. Guest host checks, logs and readiness receipts remain on the
+fixture. `lab/enroll_compat_host.py` can only add the named isolated fixtures,
+disables fencing and hosted-engine deployment, and requires an explicit
+`--reinstall` for a failed fixture. The cluster-scoped deployment hook retains
+the storage-only Gluster firewall boundary.
+
+### Older-host media preparation
+
+Archived oVirt Node 4.4.8 media from September 3, 2021 is retained for read-only
+package inspection. The publisher's signed MD5 checksum was authenticated
+using its documented legacy key fingerprint
+`31A5D7837FAD7CB286CD3469AB8C4F9DFE590CB7`. The retained ISO SHA-256 is
+`d6c3cfb15f5c4836edda501f0a392559cfbac5baea8748e44abd5f91e14cf26e`.
+Its installer metadata identifies CentOS 8.4.2105. The payload's actual VDSM,
+libvirt and kernel still need comparison with the production Rocky 8 hosts;
+installer branding alone does not establish an adequate representative.
+No legacy host has been enrolled and old-host coexistence remains unproven.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
