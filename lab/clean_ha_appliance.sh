@@ -16,6 +16,9 @@ cloud-init clean --logs --seed --machine-id
 # Keep a mount target for systemd's first-boot machine ID while the root is
 # still read-only. D-Bus needs the generated ID before NetworkManager starts.
 install -m 0444 /dev/null /etc/machine-id
+# The packaged hosted-engine role appends to this appliance-owned file.
+umask 077
+printf '[environment:default]\n' > /root/ovirt-engine-answers
 rm -f /etc/NetworkManager/system-connections/*.nmconnection /etc/sysconfig/network-scripts/ifcfg-lab0
 printf '%s\n' localhost.localdomain > /etc/hostname
 printf '127.0.0.1 localhost\n::1 localhost\n' > /etc/hosts

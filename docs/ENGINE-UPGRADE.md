@@ -713,6 +713,13 @@ with the machine-ID fix, and explicitly selects `/usr/bin/python3`. The
 standalone Engine remains available until the temporary guest passes the
 isolation check and the restore is released.
 
+The repaired appliance obtained DHCP on its first boot and passed the
+installer's delegated SSH readiness check. The next task stopped when it
+tried to append to `/root/ovirt-engine-answers`, a file normally supplied
+by the appliance. A direct read confirmed the file was absent. The custom
+image now seeds a private answer file with the standard environment section.
+The native role supplies the restore-specific settings and credentials.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
