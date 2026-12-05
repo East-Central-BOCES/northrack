@@ -13,8 +13,9 @@ import ovirtsdk4.types as types
 import yaml
 from restore_engine_backup import PRIVATE, isolation
 
-NODES = {'el9a': 21, 'el9b': 22}
+NODES = {'el9a': 21, 'el9b': 22, 'el8a': 31}
 MANIFEST = '3752793e6745b1ada9cc092831934556f0cfd65338dcf40d2b70ec87270a6edd'
+LEGACY_MANIFEST = '86e3c6738b39baa7003fc722a92ac514ddbb050c3105ae2848a97b3e2d66267a'
 
 
 def main(name, reinstall=False):
@@ -22,6 +23,11 @@ def main(name, reinstall=False):
         raise SystemExit('Run as root in the isolated restored Engine')
     os.umask(0o077)
     isolation()
+    legacy = name == 'el8a'
+    expected_manifest = LEGACY_MANIFEST if legacy else MANIFEST
+    expected_vdsm = 'vdsm-4.40.80.6-1.el8.x86_64' if legacy else 'vdsm-4.50.6.1-1.el9.x86_64'
+    cluster_name = 'nr-compat-el8' if legacy else 'nr-compat-el9'
+    minor = 6 if legacy else 7
     fqdn = name + '.rehearsal.test'
     address = f'172.31.241.{NODES[name]}'
     hosts_file = Path('/etc/hosts')
@@ -39,8 +45,8 @@ def main(name, reinstall=False):
     result = subprocess.run([*ssh, 'cat /var/lib/northrack/compatibility-ready.json'],
                             capture_output=True, text=True, check=True)
     ready = json.loads(result.stdout)
-    if (ready['name'] != name or ready['status'] != 'PASS' or ready['manifest_sha256'] != MANIFEST
-            or ready['vdsm'] != 'vdsm-4.50.6.1-1.el9.x86_64'):
+    if (ready['name'] != name or ready['status'] != 'PASS' or ready['manifest_sha256'] != expected_manifest
+            or ready['vdsm'] != expected_vdsm):
         raise SystemExit('Fixture is not prepared with the promoted host release')
     # Only this fresh lab cluster receives the storage-zone post-deploy hook.
     hook = Path('/etc/ovirt-engine/ansible/ovirt-host-deploy-post-tasks.yml')
@@ -63,23 +69,23 @@ def main(name, reinstall=False):
         ca_file='/etc/pki/ovirt-engine/ca.pem', insecure=False, timeout=120, debug=False)
     with connection:
         system = connection.system_service()
-        level = next(item for item in system.cluster_levels_service().list() if item.id == '4.7')
+        level = next(item for item in system.cluster_levels_service().list() if item.id == '4.' + str(minor))
         cpu_name = 'Intel Haswell Family'
         if cpu_name not in {item.name for item in level.cpu_types}:
-            raise SystemExit('Engine does not advertise the fixture CPU family at level 4.7')
+            raise SystemExit('Engine does not advertise the fixture CPU family at the selected level')
         centers = system.data_centers_service()
         found = centers.list(search='name=nr-compat')
         dc = found[0] if found else centers.add(types.DataCenter(name='nr-compat',
             description='Isolated old/new host compatibility rehearsal', local=False,
             version=types.Version(major=4, minor=6)))
         clusters = system.clusters_service()
-        found = clusters.list(search='name=nr-compat-el9')
-        cluster = found[0] if found else clusters.add(types.Cluster(name='nr-compat-el9',
-            description='Disposable EL9 VDSM compatibility hosts', data_center=types.DataCenter(id=dc.id),
+        found = clusters.list(search='name=' + cluster_name)
+        cluster = found[0] if found else clusters.add(types.Cluster(name=cluster_name,
+            description='Disposable VDSM compatibility hosts', data_center=types.DataCenter(id=dc.id),
             cpu=types.Cpu(type=cpu_name, architecture=types.Architecture.X86_64),
-            version=types.Version(major=4, minor=7), switch_type=types.SwitchType.LEGACY,
+            version=types.Version(major=4, minor=minor), switch_type=types.SwitchType.LEGACY,
             firewall_type=types.FirewallType.FIREWALLD, virt_service=True, gluster_service=True))
-        if cluster.data_center.id != dc.id or cluster.cpu.type != cpu_name or cluster.version.minor != 7:
+        if cluster.data_center.id != dc.id or cluster.cpu.type != cpu_name or cluster.version.minor != minor:
             raise SystemExit('Lab cluster has an unexpected data center, CPU or compatibility level')
         hosts = system.hosts_service()
         found = hosts.list(search='name=nr-compat-' + name)
@@ -111,8 +117,10 @@ def main(name, reinstall=False):
             if status == 'up':
                 result = {'status': 'PASS', 'stage': 'host-enrolled-up', 'fixture': name,
                           'engine': '4.5.6-1.el9', 'host_address': fqdn, 'host_id': host.id,
-                          'cluster_id': cluster.id, 'cluster_version': '4.7',
+                          'cluster_id': cluster.id, 'cluster_version': '4.' + str(minor),
                           'cpu_profile': cpu_name,
+                          'sustained_readiness_pending': True,
+                          'gluster_peer_membership_verified': False,
                           'expected_vdsm': ready['vdsm'], 'old_host_coexistence_pending': True}
                 (PRIVATE / (name + '-enrollment.json')).write_text(json.dumps(result, indent=2) + '\n')
                 print(json.dumps(result), flush=True)

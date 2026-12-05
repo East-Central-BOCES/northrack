@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Verify and retain the resolved legacy fixture RPMs without installing them."""
+import argparse
 import hashlib
 import json
 import os
@@ -29,6 +30,16 @@ def digest(path):
 
 
 def main():
+    global ROOT
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--full-host', action='store_true')
+    args = parser.parse_args()
+    if args.full_host:
+        ROOT = Path('/var/lib/northrack-legacy-host-packages')
+        KEYS.update({
+            'RPM-GPG-KEY-CentOS-SIG-OpsTools': 'https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-OpsTools',
+            'RPM-GPG-KEY-CentOS-SIG-Cloud': 'https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-Cloud',
+        })
     if os.geteuid() or socket.gethostname().split('.')[0] != 'el8-builder':
         raise SystemExit('Restricted to root in the disposable legacy package builder')
     os.umask(0o077)
@@ -87,7 +98,7 @@ def main():
     (ROOT / 'ACCEPTED').write_text(checksum + '\n')
     print(json.dumps({'status': 'PASS', 'stage': 'legacy-rpm-signatures-verified',
                       'packages': len(files), 'manifest_sha256': checksum,
-                      'host_packages_installed': False, 'engine_coexistence_proven': False}), flush=True)
+                      'installation_performed_by_this_check': False, 'engine_coexistence_proven': False}), flush=True)
 
 
 if __name__ == '__main__':

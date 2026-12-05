@@ -4,7 +4,12 @@ set -Eeuo pipefail
 export LANG=C.UTF-8
 source /etc/os-release
 [[ $EUID == 0 && $ID == rocky && $VERSION_ID == 8.4 && $(hostname -s) == el8-builder ]]
-output=/var/lib/northrack-legacy-packages
+mode=${1:-core}
+case "$mode" in
+    core) output=/var/lib/northrack-legacy-packages ;;
+    full-host) output=/var/lib/northrack-legacy-host-packages ;;
+    *) echo 'Usage: resolve_legacy_packages.sh [core|full-host]' >&2; exit 2 ;;
+esac
 [[ ! -e "$output" ]] || { echo 'Probe state exists; inspect before explicit retry.' >&2; exit 1; }
 install -d -m 700 "$output"
 exec > >(tee "$output/resolution.log") 2>&1
@@ -48,6 +53,23 @@ baseurl=https://vault.centos.org/8.4.2105/nfv/x86_64/openvswitch-2/
 gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-NFV
 module_hotfixes=1
 REPOS
+if [[ $mode == full-host ]]; then
+    cat >> "$output/repos/archive.repo" <<'REPOS'
+[nr-opstools]
+name=CentOS 8.4 collectd archive
+baseurl=https://vault.centos.org/8.4.2105/opstools/x86_64/collectd-5/
+gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-OpsTools
+[nr-ceph]
+name=CentOS 8.4 Ceph Pacific archive
+baseurl=https://vault.centos.org/8.4.2105/storage/x86_64/ceph-pacific/
+gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-Storage
+[nr-openstack]
+name=CentOS 8.4 OpenStack Victoria archive
+baseurl=https://vault.centos.org/8.4.2105/cloud/x86_64/openstack-victoria/
+gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-SIG-Cloud
+module_hotfixes=1
+REPOS
+fi
 dnf=(dnf --setopt="reposdir=$output/repos" --setopt=timeout=20 --setopt=retries=2
      --setopt=gpgcheck=1 --setopt=skip_if_unavailable=False --setopt=install_weak_deps=False)
 "${dnf[@]}" -y --disablerepo='*' --enablerepo=nr-base,nr-appstream,nr-powertools install dnf-plugins-core
@@ -83,6 +105,12 @@ packages=(vdsm-4.40.80.6-1.el8.x86_64 vdsm-gluster-4.40.80.6-1.el8.x86_64
           glusterfs-server-8.6-1.el8.x86_64 python3-libvirt-7.0.0-1.el8.x86_64
           ovirt-openvswitch-2.11-1.el8.noarch ovirt-python-openvswitch-2.11-1.el8.noarch
           openvswitch2.11-2.11.3-90.el8.x86_64 python3-openvswitch2.11-2.11.3-90.el8.x86_64)
+if [[ $mode == full-host ]]; then
+    packages+=(ovirt-host-4.4.8-1.el8.x86_64 ovirt-hosted-engine-ha-2.4.8-1.el8.noarch
+               ovirt-hosted-engine-setup-2.5.3-1.el8.noarch
+               ovirt-openvswitch-ovn-2.11-1.el8.noarch ovirt-openvswitch-ovn-common-2.11-1.el8.noarch
+               ovirt-openvswitch-ovn-host-2.11-1.el8.noarch)
+fi
 printf '%s\n' "${packages[@]}" > "$output/requested.txt"
 "${dnf[@]}" "${excludes[@]}" --best download --resolve --alldeps --destdir "$output/rpms" "${packages[@]}"
 "${dnf[@]}" -y "${excludes[@]}" --best install --downloadonly --downloaddir "$output/transaction-rpms" "${packages[@]}"

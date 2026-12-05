@@ -42,7 +42,7 @@ def main():
         checks['storage_mtu_9000'] = link.returncode == 0 and json.loads(link.stdout)[0]['mtu'] == 9000
         checks['storage_firewall_zone'] = command('firewall-cmd', '--get-zone-of-interface', interface).stdout.strip() == 'storage'
         checks['gluster_allowed_on_storage'] = command('firewall-cmd', '--zone=storage', '--query-service=glusterfs').stdout.strip() == 'yes'
-        checks['gluster_closed_on_public'] = command('firewall-cmd', '--zone=public', '--query-service=glusterfs').stdout.strip() == 'no'
+        checks['public_gluster_service_disabled'] = command('firewall-cmd', '--zone=public', '--query-service=glusterfs').stdout.strip() == 'no'
         checks['brick_ports_above_management'] = 'option base-port 55000' in Path('/etc/glusterfs/glusterd.vol').read_text()
         for disk in config['disks']:
             mounted = command('findmnt', '-J', '--mountpoint', disk['mount'], '-o', 'TARGET,FSTYPE,UUID')

@@ -367,6 +367,100 @@ services remain masked until the host is copied to quarantine. Package
 acceptance alone does not prove installation, a matching running kernel,
 enrollment or coexistence with the EL9 fixtures.
 
+The core installation passed with the exact requested VDSM, libvirt, QEMU,
+Gluster, Python libvirt and kernel packages. The running kernel still needs
+verification after booting the quarantine copy. A separate full-host probe
+then added the production versions of `ovirt-host`, hosted-engine setup/HA,
+and OVN wrapper packages. The vendor metapackage additionally needs the
+archived collectd, Ceph Pacific and OpenStack Victoria repositories; the
+initial probe failed without them and is retained as evidence.
+
+With those vendor archives, 1,056 RPM signatures passed. The reviewed
+full-host manifest is
+`86e3c6738b39baa7003fc722a92ac514ddbb050c3105ae2848a97b3e2d66267a`.
+The full installation remains a separate receipt from the core installation.
+It passed with all requested core versions and production oVirt host,
+hosted-engine setup and HA versions intact. Workload/HA services were masked
+and no production credentials were present in the connected builder.
+`lab/legacy_compat_host.py` requires that successful full-install receipt,
+stops the credential-free builder, cold-copies its disk and boots a new copy
+only on the quarantine network. It explicitly selects the production kernel
+for this fixture, disables external routing/DNS, and permits Engine root-key
+access only from the copied Engine. Host workload/HA services stay masked
+until the appropriate isolated deployment stage. It verifies the running
+kernel, OS, SELinux, KVM, time and isolation before issuing a host-ready receipt.
+The cold copy passed those readiness checks with running kernel
+`4.18.0-305.7.1.el8_4.x86_64` and VDSM `4.40.80.6-1.el8`. The copied manifest
+also matched its reviewed checksum. The original builder is powered off.
+
+The legacy fixture uses a separate cluster at compatibility level 4.6; EL9
+fixtures remain at 4.7. Fresh legacy enrollment is one compatibility test,
+not a substitute for testing retention of already-enrolled hosts through an
+Engine upgrade. In particular, an installer OS/version-policy rejection alone
+would not prove that an existing host cannot continue communicating.
+
+### Legacy enrollment and delayed Gluster readiness
+
+The Rocky 8.4 fixture enrolled Up at cluster compatibility 4.6 with VDSM
+4.40.80.6-1.el8, alongside the EL9 cluster at 4.7. Its post-enrollment checks
+passed: authenticated libvirt 7.0.0, the production kernel, SELinux enforcing,
+KVM, synchronized time, required daemons and no default route. This establishes
+native management behavior for the tested old core versions; it does not
+certify upstream OS support or disposable workload operation.
+
+A simultaneous snapshot then caught `nr-compat-el9b` Non-operational with
+`gluster_command_failed`. The Engine log identified its automatic
+`gluster peer probe el9b.rehearsal.test` from el9a. That FQDN resolved to the
+management address. The host's dedicated storage VLAN and Gluster daemon were
+healthy, but management's public zone intentionally disabled the broad Gluster
+service. The first Up result preceded this asynchronous cluster-add failure.
+Enrollment receipts now explicitly leave sustained readiness and Gluster
+membership pending.
+
+`lab/allow_gluster_control.py` tests a narrow runtime exception: TCP 24007,
+matching both the peer's management source /32 and the local management
+destination /32. It changes only the two named isolated EL9 fixtures. The
+public Gluster service stays disabled; brick/data ports are unchanged. Both
+identities are validated before either firewall is modified. These runtime
+rules disappear after a guest firewall reload/reboot; reapply the lab helper
+before repeating peer acceptance. Production policy has not been changed or
+approved by this experiment.
+
+With that exception, one explicit reactivation succeeded. All three fixtures
+remained Up for 60 seconds and the two EL9 hosts each reported the other as a
+connected peer in cluster state 3. `lab/verify_compat_coexistence.py` requires
+both sustained Engine state and the expected peer identities; an initial Up
+snapshot alone cannot pass. The management/storage distinction is also
+described in this [historical upstream Gluster-network discussion](https://lists.ovirt.org/archives/list/users%40ovirt.org/thread/AQOTM2ACBSIBYJMJDRDPVW6FJYMSLWRV/).
+The current candidate's actual command log and connection test establish the
+behavior observed here.
+
+`lab/probe_compat_brick_port.py` temporarily bound unused TCP port 55000 on
+el9b. The el9a management-address connection was blocked; its storage-VLAN
+connection succeeded with source 172.31.242.21. The listener exited, wrote no
+storage files and displaced no existing process. The installed Gluster service
+allows ports 49152-60999 within the storage zone, covering the configured
+55000 brick base. This verifies the tested network boundary without claiming
+VM disk or Gluster volume acceptance. The generic host check now labels its
+public-service check precisely as `public_gluster_service_disabled`.
+
+The production cluster procedure must explicitly select and review the
+peer-control policy, deriving any peer allowlist from actual inventory and
+resolved addresses. It must preserve MAAS's network configuration and the
+storage-only brick/data boundary. This belongs to operator-controlled cluster
+setup, not host-specific preseeds. Disposable storage/VM tests, Engine HA and
+rollback still precede production cutover approval.
+
+Five regression cases cover missing, disconnected, incomplete, wrong and
+additional peer membership. The local suite discovers 89 tests: 85 pass and
+four Jinja-dependent OVN guard tests are skipped locally. Those four guard
+tests previously passed in the actual Engine environment. The strengthened
+coexistence verifier also passed its live 60-second check after the explicit
+reactivation, and the affected EL9 fixture passed all managed-host checks again.
+Sanitized receipts are retained in the local Sync evidence directory; both
+connected package builders are powered off. The restored Engine and three
+compatibility fixtures remain on quarantine-only networks.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the

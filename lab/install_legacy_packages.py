@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Install the verified legacy set only in its credential-free EL8 builder."""
+import argparse
 import json
 import os
 from pathlib import Path
 import socket
 import subprocess
+import re
 from verify_legacy_packages import ROOT, digest
 
 MANIFEST = '1db8a69d27c210b2ce817e767ce901f6f3c127629e147804a865723421d1b35e'
@@ -32,10 +34,24 @@ def verify():
 
 
 def main():
+    global ROOT, MANIFEST
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--full-host', action='store_true')
+    parser.add_argument('--manifest', help='Independently reviewed full-host manifest SHA-256')
+    args = parser.parse_args()
+    if args.full_host:
+        if not args.manifest or not re.fullmatch('[0-9a-f]{64}', args.manifest):
+            raise SystemExit('Full-host installation requires the reviewed manifest hash')
+        ROOT = Path('/var/lib/northrack-legacy-host-packages')
+        MANIFEST = args.manifest
+        EXPECTED.update({'ovirt-host': '4.4.8-1.el8', 'ovirt-hosted-engine-ha': '2.4.8-1.el8',
+                         'ovirt-hosted-engine-setup': '2.5.3-1.el8'})
+    elif args.manifest:
+        raise SystemExit('--manifest is only used with --full-host')
     if os.geteuid() or socket.gethostname().split('.')[0] != 'el8-builder':
         raise SystemExit('Restricted to root in the disposable legacy builder')
     os.umask(0o077)
-    receipt = Path('/var/lib/northrack-legacy-builder-installed.json')
+    receipt = Path('/var/lib/northrack-legacy-' + ('full-' if args.full_host else '') + 'builder-installed.json')
     if receipt.exists() or Path('/etc/pki/ovirt-engine/ca.pem').exists():
         raise SystemExit('Builder is not a fresh credential-free installation target')
     checksum = verify()
@@ -51,7 +67,8 @@ def main():
         '[nr-retained]\nname=Verified production-core legacy fixture set\n'
         'baseurl=file://' + str(ROOT / 'rpms') + '\n'
         'enabled=1\ngpgcheck=1\nskip_if_unavailable=0\nmodule_hotfixes=1\n')
-    subprocess.run(['systemctl', 'mask', 'vdsmd', 'supervdsmd', 'glusterd'], check=True)
+    subprocess.run(['systemctl', 'mask', 'vdsmd', 'supervdsmd', 'glusterd',
+                    'ovirt-ha-agent', 'ovirt-ha-broker'], check=True)
     requests = (ROOT / 'requested.txt').read_text().splitlines()
     subprocess.run(['dnf', '-y', '--setopt=reposdir=' + str(local), '--disablerepo=*',
                     '--enablerepo=nr-retained', '--setopt=install_weak_deps=False',
@@ -66,6 +83,7 @@ def main():
     if verify() != checksum:
         raise SystemExit('Accepted set changed during installation')
     result = {'status': 'PASS', 'stage': 'legacy-builder-installed', 'manifest_sha256': checksum,
+              'profile': 'full-host' if args.full_host else 'core',
               'installed_core': installed, 'services_masked_until_quarantine': True,
               'exact_running_kernel_verified': False, 'engine_coexistence_proven': False}
     receipt.write_text(json.dumps(result, indent=2) + '\n')

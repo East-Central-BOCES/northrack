@@ -25,6 +25,10 @@ runbook, and validates the reports during cluster recovery acceptance.
   authenticated API access and preserved CA identity.
 - [x] Enroll an isolated EL9 fixture with the exact promoted host package set;
   Engine reports it Up and managed-host checks pass.
+- [x] Repeat fresh EL9 enrollment with automated LVM metadata preparation;
+  its second preflight run makes no changes and all managed-host checks pass.
+- [x] Verify an EL8 production-core fixture and EL9 fixtures remain Up together,
+  with connected EL9 peers, under the documented lab-only control-port exception.
 - [ ] Prove existing EL8 host coexistence and disposable VM operations.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
@@ -171,8 +175,26 @@ builder is now available. Its legacy package probe resolved 722 retained
 RPMs; all publisher signatures and pinned core source versions passed.
 The accepted legacy manifest is
 `1db8a69d27c210b2ce817e767ce901f6f3c127629e147804a865723421d1b35e`.
-That is a fixture package set, not a production deployment release. Legacy
-installation/enrollment, old/new coexistence, disposable VM operations,
+The core installation passed. A separate full host set, including the
+production oVirt host/hosted-engine package versions, then passed 1,056 RPM
+signature checks and installation. Its manifest is
+`86e3c6738b39baa7003fc722a92ac514ddbb050c3105ae2848a97b3e2d66267a`.
+The cold quarantine copy booted the production kernel and passed its OS,
+SELinux, KVM, clock and isolation checks. These are fixture package sets,
+not production deployment releases. Legacy enrollment passed at cluster level
+4.6 while the EL9 fixtures use 4.7. Disposable VM operations,
 hosted-engine HA and rollback remain acceptance items. Sanitized EL9
 receipts and the public legacy RPM manifest are retained in the local Sync
 evidence directory alongside the earlier backup evidence.
+
+The final state check caught a delayed EL9 failure after its initial Up result:
+Engine automatically probed the second Gluster host by its management FQDN,
+where the deployment firewall blocked Gluster. A lab-only rule now allows
+TCP 24007 only between the two EL9 peer management addresses. The broad
+public Gluster service remains disabled. All three fixtures then stayed Up
+for 60 seconds and both EL9 peers reported connected membership. A bounded
+listener test proved brick port 55000 is reachable through the storage VLAN
+and blocked through management; the listener stopped and wrote no storage data.
+This control exception is a candidate for the explicit cluster configuration
+procedure, not a promoted production firewall change. Volume and workload
+tests remain outstanding.
