@@ -31,6 +31,10 @@ runbook, and validates the reports during cluster recovery acceptance.
   with connected EL9 peers, under the documented lab-only control-port exception.
 - [x] Verify old/new fixture coexistence and disposable VM storage, migration,
   guest reboot and graceful shutdown/start under the candidate Engine.
+- [x] Retain a verified fresh candidate backup and all 1,022 accepted Engine
+  RPMs off-host in the operator's local Sync directory.
+- [x] Recover the standalone candidate from a cold disk copy, preserving
+  inventory, CA identity and the running workload's boot ID/data witness.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
@@ -233,3 +237,32 @@ metadata was retained at `nr-compat-vm.failed-create1` on el9a. The initial
 key-generation permission failure was resolved with a canonical SSH path,
 and a libvirt weak-reference diagnostic was corrected before explicitly
 continuing the same VM/data witness. No partial job was recorded as complete.
+
+## Candidate recovery checkpoint, 2026-12-05
+
+After the requested 45-minute pause, the running workload still matched its
+recorded boot ID and data hash. A fresh candidate scope-all backup passed
+native verification. That backup, inventory/witness records and an archive
+of the 1,022 accepted Engine RPMs are retained in the local Sync directory at
+`artifacts/engine-upgrade/20261205/`. Both large files matched their source
+SHA-256 after transfer. The original production backup remains unchanged.
+
+The isolated standalone Engine then shut down gracefully. The lab created
+and checked a flattened disk copy, booted that copy using the same isolated
+domain identity, and verified API readiness, exact inventory IDs, the same
+CA and all four compatibility fixtures Up. The exercise passed in 369.9
+seconds. At all four observation points, the workload's boot ID and 4 MiB
+data witness were unchanged. Its original Engine overlay is preserved; the
+running candidate now uses `candidate-recovery-20261205.qcow2`.
+
+The post-recovery acceptance check passed all managed-host checks, the Active
+storage domain, nine connected self-heal clients and zero backlog/split-brain
+entries. Both receipts are retained alongside the new Sync recovery material.
+
+This checks the candidate's cold-copy recovery and continued workload
+operation during a management outage. Native hosted-engine failover and
+recovery to an actual 4.4 Engine are still open. Installed-role inspection
+identified appliance version, HA storage capacity, deployment-host identity
+and temporary-network isolation prerequisites; these are recorded in
+`docs/ENGINE-UPGRADE.md`. No production Engine, HA agent or storage was
+changed by this exercise.

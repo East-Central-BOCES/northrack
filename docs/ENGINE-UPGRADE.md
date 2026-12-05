@@ -544,6 +544,105 @@ retain its recovery material and package set off-host, then archive/remove
 only the named lab domains before physical north32 enrollment. The generic
 enrollment preflight deliberately refuses hosts with defined VMs.
 
+## Recovery material and hosted-engine preparation, 2026-12-05
+
+The candidate Engine has a fresh native scope-all backup, verified by
+`engine-backup --mode=verify`. `lab/prepare_ha_recovery.py` also records the
+current inventory identities, CA hash and running workload witness. These
+files are private recovery material, outside this repository. The original
+production 4.4 backup remains unchanged.
+
+The following files are retained under the operator's local Sync directory,
+`artifacts/engine-upgrade/20261205/`, with directory mode 0700 and file mode
+0600. `offhost-verified.json` records matching source and destination hashes.
+
+| File | SHA-256 |
+| --- | --- |
+| `candidate-456.backup` | `8adbd42a288417562a15d5396751412ae5a431e3fbfa435fc97798647e8baaff` |
+| `engine-456-rpms.tar.gz` | `c4e5fe6118c53f12c001e8754c7bb81e4074a529daac8ecef1cd814842c94162` |
+
+The archive contains the 1,022 accepted Engine RPMs, public signing keys and
+reviewed manifest, whose SHA-256 remains
+`48c391a6126c9ac5bd1dd56a6f81759f741d7ee8d3ef8517d323d4acbbd9e893`.
+Only files explicitly named by that manifest are included. Neither Engine
+credentials nor backup contents are included in the package archive. The
+Engine backup includes configuration and databases; workload disk contents
+remain on the disposable Gluster volume and need their own protection.
+
+### Standalone candidate cold-copy recovery
+
+`lab/cold_engine_recovery.py` passed in 369.9 seconds on the isolated north32
+hypervisor. It required the verified off-host recovery records before
+gracefully stopping only `nr-engine-restore`. It flattened the known overlay
+into a new standalone qcow2, checked the image, then booted that copy with
+the same domain identity and quarantine-only NIC. The original overlay and
+private domain XML are retained. Only one copy was active at a time.
+
+The recovered API matched every recorded inventory ID and the CA hash;
+all four old/new fixtures returned Up. The workload had the same boot ID,
+4 MiB size and expected data hash before shutdown, while the Engine was off,
+after copying, and after API recovery. These are discrete observation
+points, not a continuous-write fault test. The candidate now runs from
+`candidate-recovery-20261205.qcow2`; the helper deliberately refuses an
+automatic rerun over that changed state.
+
+The post-recovery integration check also passed: all managed-host checks,
+the Active storage domain, nine connected heal clients, and zero backlog or
+split-brain entries. Private receipts `cold-recovery.json` and
+`post-recovery-health.json` are retained in the same local Sync directory.
+This exercise establishes standalone candidate recovery and management-outage
+behavior. It does not establish hosted-engine failover, a native backup
+restore into a fresh HA appliance, or recovery to production Engine 4.4.
+
+Five safety regressions confirm the runner refuses to stop the Engine when
+off-host retention is unverified, its disk or NIC identity is unexpected,
+quarantine forwarding guards are absent, or a partial recovery copy already
+exists. The local suite discovers 99 tests: 95 pass and the four previously
+Engine-validated Jinja guards remain skipped locally.
+
+### Native hosted-engine rehearsal prerequisites
+
+Inspection of the installed EL9 packages found hosted-engine setup 2.7.2,
+HA 2.5.2 and oVirt Ansible collection 3.2.2. The installed role accepts a
+custom qcow2 appliance and a backup restore. Use the retained 4.5.6 build;
+substituting the latest appliance would change the release under test.
+The credential-free package builder is powered off and has never received
+the production backup or CA identity. Any appliance preparation must modify
+a new copy of its disk, preserving that source.
+
+Before starting the native HA deployment:
+
+1. Prepare and verify a custom 4.5.6 appliance and a local-only accepted RPM
+   source. Preserve native internal authentication explicitly; the installed
+   role's Keycloak default must not silently change authentication.
+2. Provide disposable HA storage with enough capacity for the appliance's
+   virtual disk. The current HDD fixtures are only 20 GiB; the installed
+   role defaults to a 61 GiB disk, while this builder's disk is 100 GiB.
+   Inspect and size the lab devices before creating a separate HA volume.
+   This is not permission to resize or format production storage.
+3. Use a uniquely identified, empty deployment fixture. Native backup
+   restore removes a matching deployment-host registration and the old
+   hosted-engine VM from the restored database. Do not accidentally remove
+   the host currently running the workload witness.
+4. Validate isolation of both the temporary deployment network and the final
+   Engine network. The installed role creates a temporary local NAT network;
+   the current quarantine checks alone do not validate that new path. Keep
+   production-derived identity and credentials away from routed networks.
+5. Stop the standalone candidate before starting another restored Engine.
+   Keep one active Engine identity. Retain its original disk and the private
+   recovery XML for explicit recovery if deployment fails.
+6. Restore the fresh candidate backup, verify CA and inventory, deploy HA
+   agents on additional fixtures, then exercise Engine restart/failover with
+   the workload witness and storage health checks. Retain all receipts.
+
+The installed pre-setup hook runs before backup restoration. It cannot be
+used to modernize the old PKCS#12 files after restore. The fresh candidate
+backup already contains the converted bundles. Native hosted-engine HA and
+recovery to an actual running 4.4 Engine remain distinct acceptance gates.
+The pre-setup checkpoint is a 4.5.6 OS with restored 4.4 data, not a bootable
+4.4 rollback image. A cold standalone disk exercise must not be presented
+as hosted-engine failover or a supported production downgrade.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
