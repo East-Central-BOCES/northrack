@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Upgrade only the isolation-verified restored Engine using accepted RPMs."""
+import argparse
+import http.client
 import json
 import os
 from pathlib import Path
 import ssl
+import socket
 import subprocess
 import time
 import urllib.error
@@ -19,7 +22,7 @@ MANIFEST = '48c391a6126c9ac5bd1dd56a6f81759f741d7ee8d3ef8517d323d4acbbd9e893'
 CACHE = Path('/var/lib/northrack-engine-rpms-456-complete')
 
 
-def main():
+def main(verify_only=False):
     if os.geteuid():
         raise SystemExit('Run as root inside the isolated rehearsal guest')
     os.umask(0o077)
@@ -27,6 +30,12 @@ def main():
     receipt = json.loads((PRIVATE / 'restore-status.json').read_text())
     if receipt['status'] != 'PASS' or receipt['stage'] != 'backup-restored':
         raise SystemExit('Backup restore has not passed')
+    if verify_only:
+        if ('Execution of setup completed successfully' not in (PRIVATE / 'setup-output.log').read_text()
+                or (PRIVATE / 'repositories-before-setup').exists()):
+            raise SystemExit('A completed setup and repository restoration are required')
+        verify(time.monotonic(), (PRIVATE / 'ca-before-setup.pem').read_bytes(), 'readiness-only')
+        return
     status_file = PRIVATE / 'setup-status.json'
     saved = PRIVATE / 'repositories-before-setup'
     if status_file.exists() or saved.exists():
@@ -34,7 +43,6 @@ def main():
     subprocess.run(['python3', '/opt/northrack-rehearsal/tools/accepted_set.py', str(CACHE), MANIFEST, 'engine'], check=True)
     original_ca = Path('/etc/pki/ovirt-engine/ca.pem').read_bytes()
     (PRIVATE / 'ca-before-setup.pem').write_bytes(original_ca)
-    old_ca = x509.load_pem_x509_certificate(original_ca)
     answers = PRIVATE / 'setup-answers.conf'
     # Preserve the existing internal authentication rather than introducing
     # Keycloak as part of this migration rehearsal.
@@ -61,7 +69,13 @@ def main():
         status_file.write_text(json.dumps(status, indent=2) + '\n')
         print(json.dumps(status))
         raise SystemExit(result.returncode)
+    verify(started, original_ca, 'setup-and-readiness')
+
+
+def verify(started, original_ca, timing_scope):
     isolation()
+    status_file = PRIVATE / 'setup-status.json'
+    old_ca = x509.load_pem_x509_certificate(original_ca)
     current_ca = Path('/etc/pki/ovirt-engine/ca.pem').read_bytes()
     new_ca = x509.load_pem_x509_certificate(current_ca)
     public = lambda cert: cert.public_key().public_bytes(serialization.Encoding.DER, serialization.PublicFormat.SubjectPublicKeyInfo)
@@ -76,7 +90,7 @@ def main():
                 api_status = response.status
         except urllib.error.HTTPError as error:
             api_status = error.code
-        except (urllib.error.URLError, TimeoutError):
+        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionResetError, http.client.RemoteDisconnected):
             time.sleep(2)
             continue
         if api_status in (200, 401):
@@ -93,10 +107,13 @@ def main():
               'api_http_status': api_status, 'tls_verified': True, 'isolation_verified': True,
               'ca_public_key_and_subject_unchanged': True, 'ca_certificate_changed': original_ca != current_ca,
               'authenticated_api_pending': True, 'host_coexistence_pending': True,
+              'timing_scope': timing_scope,
               'elapsed_seconds': round(time.monotonic() - started, 1)}
     status_file.write_text(json.dumps(status, indent=2) + '\n')
     print(json.dumps(status))
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--verify-only', action='store_true', help='Resume readiness checks after successful setup')
+    main(parser.parse_args().verify_only)

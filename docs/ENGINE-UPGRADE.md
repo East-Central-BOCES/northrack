@@ -19,9 +19,9 @@ an off-host copy in the local Sync workspace. It was copied to
 `artifacts/engine-upgrade/20261204/engine.backup` outside this Git repository.
 The local copy matched the source SHA-256 and has mode 0600 in a mode-0700
 directory. Integrity verification and off-host retention are complete;
-the isolated database restore test has now passed. Application setup and
-authenticated management, host coexistence and hosted-engine HA remain
-separate gates.
+the isolated database restore, candidate EL9 application startup and
+authenticated API checks have now passed. Exact host coexistence,
+hosted-engine HA and the production upgrade/rollback sequence remain gates.
 
 ## Rehearsal procedure
 
@@ -125,7 +125,7 @@ quarantine network with no gateway or external DNS. Its production FQDN is
 mapped only inside the clone. Copying the private backup remains a separate
 step after verifying the running clone's actual isolation.
 
-Read-only production inventory for restoration comparison: 27 VM records,
+Read-only production inventory for restoration comparison: 27 shared VM configuration records,
 3 host records and 7 storage-domain records. These are database inventory
 counts, including records that may not represent running resources.
 
@@ -142,7 +142,7 @@ production/public test endpoints before the private backup was copied.
 
 The private backup was SHA-256 verified on north32 and again in the guest.
 Engine 4.5.6's backup tool verified and restored all included databases and
-files in 34.5 seconds. Inventory was 26 VM records, 3 hosts and 7 storage
+files in 34.5 seconds. Inventory was 26 shared configuration records, 3 hosts and 7 storage
 domains. All VM identities matched production except a test VM created at
 21:37 UTC, after the source backup's 18:08 UTC timestamp. This difference
 matches the backup's recovery point; it is not a missing pre-backup VM.
@@ -201,6 +201,38 @@ Acceptance requires the CA public key and subject to remain unchanged. Any
 CA certificate renewal is recorded separately from those key/identity checks.
 Production certificate renewal has not been performed or approved by this
 rehearsal.
+
+### Application startup result
+
+With the copied bundles converted and renewal explicitly enabled,
+`engine-setup` completed successfully. The Engine service is active on Rocky
+9.9 with `ovirt-engine-4.5.6-1.el9`. Its local API returned HTTP 401 over TLS
+with certificate verification enabled. The CA certificate bytes, public key
+and subject are unchanged. Isolation and all 1,022 retained RPMs passed the
+post-setup checks.
+
+The initial readiness check stopped on a Python 3.9 `socket.timeout` during
+startup. The checker now handles that transient exception and supports
+`--verify-only`, which requires a successful setup completion marker. The
+resumed check passed in 13.3 seconds without rerunning database setup. This
+timing measures readiness verification, not a production management outage.
+
+This proves restoration and application startup on the candidate EL9 Engine
+platform. Exact old-host coexistence, new-host enrollment, hosted-engine HA,
+and the production upgrade/rollback sequence still require rehearsal.
+
+Authenticated TLS API verification also passed and reported the exact release
+`4.5.6-1.el9`. It returned 19 VMs, 2 templates, 5 instance types, 3 hosts and
+7 storage domains. The first three resource types together account for all
+26 rows in the shared `vm_static` configuration table. Their API identifiers
+match that table exactly. Earlier counts of 26 were shared database records,
+not 26 individual virtual machines.
+
+For this test only, the copied native `admin` account received a temporary
+password retained in a root-only file in the clone. Production credentials
+were not used or changed. `lab/verify_restored_engine.py` requires the live
+isolation checks and successful setup/CA verification before this operation.
+It verifies TLS and disallows redirects when sending the test credential.
 
 All three existing hosts report the same stack through Engine inventory:
 RHEL 8.4 (`34.el8`), VDSM `4.40.80.6`, libvirt `7.0.0-14.1.el8`, and kernel

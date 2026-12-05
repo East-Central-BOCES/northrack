@@ -21,6 +21,8 @@ runbook, and validates the reports during cluster recovery acceptance.
 - [x] Accept and retain the exact Engine 4.5.6 rehearsal package set.
 - [x] Restore the private backup's databases and files in isolation and
   reconcile its inventory against the backup recovery point.
+- [x] Complete candidate Engine 4.5.6 setup on Rocky 9.9 and verify TLS,
+  authenticated API access and preserved CA identity.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
@@ -113,7 +115,7 @@ It is retained in the builder at `/var/lib/northrack-engine-rpms-456-complete`.
 Earlier probes were rejected or stopped without installing Engine packages.
 
 The local-only Engine installation passed. A separate quarantine VM restored
-the approved backup in 34.5 seconds, with 26 VM records, all 3 hosts and all
+the approved backup in 34.5 seconds, with 26 shared configuration records, all 3 hosts and all
 7 storage domains. The extra VM now in production was created after the
 backup. A cold restored checkpoint is retained before application setup.
 The rehearsal identified legacy RC2 PKCS#12 encryption; all 11 copied bundles
@@ -121,3 +123,11 @@ were converted to AES with their certificate/key/chain/key-alias identities
 verified. Setup also requires an explicit certificate-renewal choice. These
 findings are recorded in `docs/ENGINE-UPGRADE.md`; no production PKI or Engine
 configuration was changed.
+
+The restored Engine now runs 4.5.6-1.el9. Setup and certificate renewal
+completed; the original CA certificate, public key and subject are unchanged.
+The API passed both unauthenticated readiness and authenticated TLS checks.
+The shared configuration table contains 19 VMs, 2 templates and 5 instance
+types. All their API identities match the restored database. The environment
+still needs exact old/new-host coexistence and hosted-engine HA/rollback
+rehearsal before a production maintenance procedure can be approved.
