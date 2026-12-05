@@ -33,7 +33,8 @@ def guest(address, command, accept=False, data=None):
                '-o', 'StrictHostKeyChecking=' + ('accept-new' if accept else 'yes'),
                '-o', 'UserKnownHostsFile=' + str(CASE / 'ha-bootstrap-known-hosts'),
                '-o', 'GlobalKnownHostsFile=/dev/null', '-o', 'ProxyCommand=' + proxy]
-    return run(*options, 'root@' + address, command, input=data, timeout=60).stdout
+    return run(*options, 'rocky@' + address, 'sudo -n /bin/sh -c ' + shlex.quote(command),
+               input=data, timeout=60).stdout
 
 
 def inspect():

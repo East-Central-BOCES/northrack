@@ -13,6 +13,9 @@ rm /etc/systemd/system/ovirt-engine.service
 rm -f /etc/ssh/sshd_config.d/00-rehearsal.conf /etc/ssh/ssh_host_*
 rm -f /home/labadmin/.ssh/authorized_keys
 cloud-init clean --logs --seed --machine-id
+# Keep a mount target for systemd's first-boot machine ID while the root is
+# still read-only. D-Bus needs the generated ID before NetworkManager starts.
+install -m 0444 /dev/null /etc/machine-id
 rm -f /etc/NetworkManager/system-connections/*.nmconnection /etc/sysconfig/network-scripts/ifcfg-lab0
 printf '%s\n' localhost.localdomain > /etc/hostname
 printf '127.0.0.1 localhost\n::1 localhost\n' > /etc/hosts

@@ -87,6 +87,7 @@ def main():
     secret = (PRIVATE / 'engine-admin').read_text().strip()
     root_key = (PRIVATE / 'operator.pub').read_text().strip()
     config = {
+        'ansible_python_interpreter': '/usr/bin/python3',
         'he_fqdn': 'ovirt-mgr.ecboces.org', 'he_host_address': 'el9d.rehearsal.test',
         'he_host_name': 'nr-compat-el9d', 'he_bridge_if': 'eth0', 'he_gateway': '172.31.241.1',
         'he_network_test': 'none', 'he_force_ip4': True, 'he_dns_addr': [],

@@ -699,6 +699,20 @@ interactive sudo context, `unconfined_t`, while SELinux stayed enforcing.
 The native installer unit now explicitly matches that context. The MAAS
 first-boot provisioning service retains its separately tested context.
 
+The first bootstrap guest booted with no `/etc/machine-id`. D-Bus and
+NetworkManager failed, and the temporary DHCP listener received no requests.
+Initializing a unique machine ID from the fixture VM UUID restored D-Bus and
+NetworkManager, and the guest then obtained a DHCP lease. The image-cleaning
+helper now leaves an empty machine-ID mount target for systemd to initialize
+on first boot.
+
+The first installer run remained in its SSH wait after the guest was
+rebooted, even though new root SSH and Ansible ping sessions succeeded.
+The retry preserves the first trial disk and log, starts from a new copy
+with the machine-ID fix, and explicitly selects `/usr/bin/python3`. The
+standalone Engine remains available until the temporary guest passes the
+isolation check and the restore is released.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
