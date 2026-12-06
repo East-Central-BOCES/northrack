@@ -818,6 +818,12 @@ original boot ID and 4 MiB data hash at all three observation points. El9d
 was then restarted. The receipt is `native-ha-failover.json` in the local
 Sync recovery evidence directory.
 
+Postcheck confirmed all five fixtures Up, with el9b still running the
+Engine and el9d publishing current standby metadata. The HA domain was
+Active. Both Gluster volumes reported connected heal clients, zero backlog
+and zero split-brain on all three brick hosts. The authenticated inventory
+receipt is `native-ha-postcheck.json` alongside the failover receipt.
+
 This test covers restart on a second nested HA host after a graceful source
 shutdown. Independent physical fault domains and rollback to an actual
 production-version 4.4 Engine remain separate acceptance gates.
