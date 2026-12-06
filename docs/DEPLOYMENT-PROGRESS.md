@@ -37,6 +37,9 @@ runbook, and validates the reports during cluster recovery acceptance.
   inventory, CA identity and the running workload's boot ID/data witness.
 - [x] Prepare the custom 4.5.6 HA appliance, disposable replica-three HA
   volume and unique deployment fixture for the native rehearsal.
+- [x] Pass native bootstrap isolation, restore the candidate backup, and
+  verify authenticated Engine API access, CA identity and fixture coexistence
+  from the temporary management VM.
 - [ ] Complete the native hosted-engine restore and secondary HA enrollment,
   then exercise Engine failover with the running workload witness.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.

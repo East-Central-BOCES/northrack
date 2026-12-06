@@ -720,6 +720,42 @@ by the appliance. A direct read confirmed the file was absent. The custom
 image now seeds a private answer file with the standard environment section.
 The native role supplies the restore-specific settings and credentials.
 
+The answer-seeded trial passed the native pre-restore pause. Its temporary
+guest acquired `192.168.222.233` using the expected test MAC and could not
+connect to the production Engine, MAAS, production storage, or the public
+HTTPS test endpoint. The guest had the pinned 4.5.6 Engine and no existing
+Engine configuration. The release helper reverified the backup hash on el9d,
+stopped the standalone candidate, and confirmed the running workload's boot
+ID and data hash before releasing the restore.
+
+Native backup restore and offline `engine-setup` then passed. The restored
+CA hash matched the previous candidate exactly. An authenticated API call
+from the temporary guest reported all four old and new compatibility hosts
+Up and the disposable workload Up. A direct workload check during the
+management outage matched the original boot ID and 4 MiB hash. The native
+role waits 600 seconds after restored Engine startup before proceeding with
+host and storage configuration. This checkpoint proves backup restore and
+Engine setup. Hosted-engine storage activation and agent failover require
+their own acceptance results.
+
+The first host enrollment failed before an el9d registration appeared.
+The async Ansible result recorded HTTP 500. The Engine log recorded token
+session termination 41 ms before the request failed in
+`GetClusterByNameQuery`. The role starts the host module in the background
+and revokes its token immediately afterward. This ordering is the likely
+cause of the failure. The fixture never started an HA agent.
+
+The failed temporary guest was shut down and the standalone candidate
+restarted from its preserved recovery disk. The workload's original boot
+ID and data hash still matched. `lab/fix_native_ha_host_add.py` backs up the
+packaged role task and checks its original hash before changing the lab
+role. The host module now submits the request before Ansible revokes the
+token. VDSM enrollment still runs asynchronously in Engine, and the existing
+status task waits for it. The modified task SHA-256 is
+`a16f6e4e777c50183d3eb05fba6b48876cb4e1c78cd13f898be0173a5a847c79`.
+The isolated retry uses the same verified appliance and backup, with a new
+temporary guest isolation check before the backup is released.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
