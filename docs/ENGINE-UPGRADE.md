@@ -756,6 +756,23 @@ status task waits for it. The modified task SHA-256 is
 The isolated retry uses the same verified appliance and backup, with a new
 temporary guest isolation check before the backup is released.
 
+On December 6, authentication to the standalone lab Engine failed because
+the rehearsal administrator password had expired. The follow-on attempts
+temporarily locked the account. The native JDBC admin tool extended the
+validity and unlocked the disposable account without changing its password.
+Authenticated API access then returned all four fixtures Up. The retry also
+has a local post-setup hook that applies those two account operations only
+after checking the temporary guest's hostname, MAC, and isolated subnet.
+
+The synchronous host-add task reached the Engine's SSH validation and
+returned HTTP 409 for el9d. The fixture's SSH log recorded that its root login
+policy refused the temporary Engine address. The disposable fixture now
+allows root public-key authentication only from `192.168.222.233` and
+`172.31.241.10`; the effective configuration still denies root on other
+sources. A direct connection using the restored Engine's own private key
+and el9d's pinned host key returned UID 0. The next native trial includes
+both the token-order correction and this fixture access correction.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
