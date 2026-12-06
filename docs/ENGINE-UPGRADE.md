@@ -788,6 +788,40 @@ The native role had already entered cleanup, so the next run starts from
 the retained appliance and rechecks isolation before restoring. Successful
 Gluster peer membership, shared Engine storage and HA failover are pending.
 
+### Native HA acceptance, December 6
+
+The replay with corrected peer resolution enrolled el9d, created the
+`nr-compat-ha` Gluster domain, copied the Engine disk and initialized the HA
+lockspace. The agent booted the Engine at the final quarantine address.
+HTTPS validated against the retained CA. The role rewrote `/etc/hosts` with
+mode 0600, which denied name resolution to the Engine process. Restoring
+mode 0644 and the five fixture records recovered all management connections.
+
+The installer itself had already stopped while waiting for its external
+bootstrap VM to be marked Down. After management recovered, that exact
+external record was Down, had no host or disks, and matched the absent
+temporary libvirt VM. It was removed with the detach-only API option. The
+shared Engine, broker and agent remained active. Native setup's recorded
+exit is retained with the corrective actions.
+
+El9b was enrolled as an additional hosted-engine host with explicit
+public-key authentication. `lab/native_ha_acceptance.py` requests the full
+host representation to verify HA fields and limits candidate enrollment to
+the idle el9b fixture. Both agents reported a live score of 3400 before the
+test. The Engine ran on el9d and the workload on el9a.
+
+`lab/exercise_native_ha_failover.py` gracefully shut down only the nested
+el9d host. El9b automatically booted the Engine from Gluster. The runner
+verified HA health and CA-validated HTTPS 200 while el9d was still off,
+281.8 seconds after issuing the shutdown. The workload stayed on its
+original boot ID and 4 MiB data hash at all three observation points. El9d
+was then restarted. The receipt is `native-ha-failover.json` in the local
+Sync recovery evidence directory.
+
+This test covers restart on a second nested HA host after a graceful source
+shutdown. Independent physical fault domains and rollback to an actual
+production-version 4.4 Engine remain separate acceptance gates.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the

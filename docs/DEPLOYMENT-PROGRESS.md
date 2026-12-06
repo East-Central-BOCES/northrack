@@ -40,8 +40,9 @@ runbook, and validates the reports during cluster recovery acceptance.
 - [x] Pass native bootstrap isolation, restore the candidate backup, and
   verify authenticated Engine API access, CA identity and fixture coexistence
   from the temporary management VM.
-- [ ] Complete the native hosted-engine restore and secondary HA enrollment,
+- [x] Complete the native hosted-engine restore and secondary HA enrollment,
   then exercise Engine failover with the running workload witness.
+- [ ] Rehearse rollback to a bootable copy of the production-version Engine.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.
