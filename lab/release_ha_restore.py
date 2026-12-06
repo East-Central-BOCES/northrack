@@ -21,6 +21,11 @@ EXPECTED_PATCH = '407fb918758bcc3ebf0bcefacc0f5d911853a954a554ec69b72ec0a1e0eaaf
 
 def main():
     address, lock = inspect()
+    for number in (21, 22, 23):
+        peer = f'172.31.241.{number}'
+        resolved = run(*ssh(peer, 'getent ahostsv4 el9d.rehearsal.test'), timeout=15)
+        if {line.split()[0] for line in resolved.stdout.splitlines() if line.strip()} != {HOST}:
+            raise RuntimeError(f'Gluster peer {peer} did not resolve the expected el9d address')
     fixture('ip -4 rule del priority 22000 to 192.168.222.1/32 lookup 222')
     fixture('ip -4 route del 192.168.222.1/32 via 172.31.241.1 dev eth0 onlink table 222')
     material = json.loads((CASE / 'recovery-material.json').read_text())

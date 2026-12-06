@@ -773,6 +773,21 @@ sources. A direct connection using the restored Engine's own private key
 and el9d's pinned host key returned UID 0. The next native trial includes
 both the token-order correction and this fixture access correction.
 
+With both corrections present, oVirt added el9d and started its VDSM
+installation. The bundled Ansible service inventory then parsed a
+continuation line in a retired failed transient unit's multiline description
+as a service record. The parser raised `IndexError`. Resetting only those
+retired failed units removed the line while retaining their journal history.
+A targeted reinstall of the same el9d record completed VDSM deployment.
+
+Engine then marked el9d non-operational because its automatic Gluster peer
+probe from el9c could not add `el9d.rehearsal.test`. The three existing hosts
+had the scoped management firewall rules but lacked that name mapping. Each
+now resolves the name to `172.31.241.24` and passed a TCP 24007 connection.
+The native role had already entered cleanup, so the next run starts from
+the retained appliance and rechecks isolation before restoring. Successful
+Gluster peer membership, shared Engine storage and HA failover are pending.
+
 ## Production gate
 
 Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
