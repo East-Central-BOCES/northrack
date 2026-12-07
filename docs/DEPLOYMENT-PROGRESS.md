@@ -42,7 +42,8 @@ runbook, and validates the reports during cluster recovery acceptance.
   from the temporary management VM.
 - [x] Complete the native hosted-engine restore and secondary HA enrollment,
   then exercise Engine failover with the running workload witness.
-- [ ] Rehearse rollback to a bootable copy of the production-version Engine.
+- [x] Restore the original production backup on Engine 4.4.8.6 and verify
+  the authenticated inventory and original CA before and after a cold boot.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.

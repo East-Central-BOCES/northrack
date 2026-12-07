@@ -825,8 +825,49 @@ and zero split-brain on all three brick hosts. The authenticated inventory
 receipt is `native-ha-postcheck.json` alongside the failover receipt.
 
 This test covers restart on a second nested HA host after a graceful source
-shutdown. Independent physical fault domains and rollback to an actual
-production-version 4.4 Engine remain separate acceptance gates.
+shutdown. Independent physical fault domains remain a separate acceptance gate.
+
+## Rollback to Engine 4.4.8.6
+
+The rollback guest on north32 uses its own libvirt network, `nr-engine-rollback44`.
+There is no forwarding, DNS, DHCP, default route, or physical uplink. The
+hypervisor blocks forwarded traffic and guest-initiated connections to the host.
+Before transferring the production backup, the runner verified the guest's
+single NIC and confirmed that production and other lab endpoints were unreachable.
+
+The signed oVirt appliance from August 26, 2021 supplied the CentOS Stream 8
+base. It shipped with Engine 4.4.8.5. The offline transaction upgraded all 18
+installed Engine core packages to `4.4.8.6-1.el8`, including the matching
+`python3-ovirt-engine-lib` package. PostgreSQL and Data Warehouse match production.
+The appliance uses `centos-stream-release-8.5-3.el8` and kernel
+`4.18.0-331.el8.x86_64`. Production uses `centos-stream-release-8.6-1.el8` and
+kernel `4.18.0-338.el8.x86_64`.
+
+Verify the archive signature on EL8 with the pinned oVirt publisher key before
+using `lab/extract_rollback44_appliance.py`. Keep the signed RPMs, checksum
+manifest, and verified disk in the private north32 rehearsal directory. Use
+`lab/rollback44_guest.py` to boot a fresh copy with the Engine masked. Ensure
+the mask has a valid SELinux context before checking the installed build with
+`lab/rollback44_restore.py install`. Only then stage the verified original
+backup and run `restore`. Use `verify-reboot` after confirming a full VM
+shutdown and start through libvirt. Keep the guest and its original production
+identity on the isolated network throughout.
+
+On December 6, 2026, the original production backup passed native verification
+and restored on Engine 4.4.8.6. The first API request timed out during startup.
+An explicit verification retry passed against the existing restore. After a
+complete ACPI shutdown, a cold start reached authenticated API verification in
+66 seconds, or 78 seconds from the shutdown request. The boot ID changed. Both
+checks validated HTTPS against the unchanged production CA and matched the API
+resource IDs against the restored database. The inventory included 19 VMs,
+2 templates, 5 instance types, 3 hosts, and 7 storage domains.
+
+The powered-off guest is retained on north32. `installed.json`,
+`pre-reboot.json`, `post-reboot.json`, `cold-boot.log`, and `SHA256SUMS` are in
+`artifacts/engine-upgrade/20261206/rollback44` in the local Sync workspace.
+This proves that the existing release can boot and serve the original backup
+after reconstruction. Production rollback still requires a reviewed procedure
+for the hosted Engine, existing Gluster storage, and the management handoff.
 
 ## Production gate
 
@@ -853,5 +894,7 @@ proven by the upgrade and storage rehearsal.
 - [oVirt 4.5.6 supported platforms](https://www.ovirt.org/release/4.5.6/)
 - [oVirt 4.5.7 release packages](https://www.ovirt.org/release/4.5.7/)
 - [Upstream 4.4-to-4.5 backup/restore support](https://bugzilla.redhat.com/show_bug.cgi?id=2072881)
+- [oVirt 4.4 Engine RPM archive](https://resources.ovirt.org/pub/ovirt-4.4/rpm/el8/noarch/)
+- [oVirt 4.4 appliance archive](https://resources.ovirt.org/pub/ovirt-4.4/rpm/el8/x86_64/)
 - [EL8 archived Engine packages](https://vault.centos.org/8-stream/virt/x86_64/ovirt-45/Packages/o/)
 - [EL9 virtualization SIG packages](https://mirror.stream.centos.org/SIGs/9-stream/virt/x86_64/ovirt-45/Packages/o/)
