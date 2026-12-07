@@ -45,9 +45,10 @@ runbook, and validates the reports during cluster recovery acceptance.
 - [x] Restore the original production backup on Engine 4.4.8.6 and verify
   the authenticated inventory and original CA before and after a cold boot.
 - [x] Time a fresh hosted-Engine replacement and assisted return in quarantine.
-- [ ] Rehearse rollback with the original hosted VM definition preserved
-  independently. During the timed replacement, both original OVF_STORE
-  copies lost that definition and the old agent could not restart it alone.
+- [x] Save and validate the production hosted VM definition independently.
+  During the timed replacement, both original OVF_STORE copies lost that
+  definition. The known-good VM definition was used for the lab return.
+- [ ] Review and stage the assisted rollback procedure for the production window.
 - [ ] Rehearse restore and supported intermediate Engine upgrades in isolation.
 - [ ] Review production maintenance window, measured outage and rollback.
 - [ ] Perform approved Engine upgrade and verify the existing environment.

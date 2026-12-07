@@ -1041,9 +1041,8 @@ With the replacement powered off in global maintenance, the original VM was
 launched through `hosted-engine --vm-start --vm-conf=<file>` using the exact
 XML from its first successful lab VDSM launch. The recovery helper verifies
 the original VM UUID, Gluster domain, disk, MAC, and lockspace before use.
-This is an assisted recovery path. Before production, preserve and verify
-the original hosted VM definition and OVF recovery material independently
-of the replacement Engine. Rehearse the return with those materials ready.
+This is an assisted recovery path. Use the independently saved, validated
+original VM definition for the fallback in the production runbook.
 
 | Full rehearsal checkpoint | Result |
 | --- | --- |
@@ -1057,8 +1056,8 @@ domain ID and again reported its original EL8 host Up. The replacement was
 powered off in global maintenance. The independent workload in the existing
 quarantine lab retained its boot ID and persisted-file checksum at the
 sampled checkpoints. This test used an isolated reconstruction with one
-original HA agent. The production approval gate stays open for a return
-with pre-staged recovery material and the production HA topology.
+original HA agent. Production maintenance approval still requires review
+of the exact cutover and assisted return on the production HA topology.
 
 The reviewed outcome and raw receipts are in
 `artifacts/engine-upgrade/20261207/full-handoff` in the local Sync workspace.
@@ -1072,6 +1071,34 @@ and verify original VM identity, Gluster storage lease, authenticated API,
 host state and the independent workload witness. Record preparation time
 outside the outage separately. Keep the 24-hour maximum open until these
 checks produce a full timing receipt.
+
+### Saved production VM definition
+
+On December 7 the running 4.4.8.6 Engine was healthy on north33. A read-only
+capture preserved its native hosted-Engine `vm.conf`, the embedded recovery
+XML, and the running libvirt XML in
+`artifacts/engine-upgrade/20261207/production-original-vm` in the private
+Sync workspace. The installed hosted-Engine parser accepted the recovery
+file. The decoded XML matched the running VM UUID, NICs, Gluster domain,
+disk image and volume IDs. North34 parsed the saved bytes. North36's locally
+generated file differed byte for byte and matched the saved VM, NIC and disk
+identities. All saved files passed post-transfer SHA-256 verification.
+
+The completed lab return and the validated production capture support
+reserving a management maintenance date. Before starting, approve the exact
+4.5.6 path, replacement host and storage, rollback decision time, and
+operator access. Refresh and verify the definition if the VM or storage
+configuration changes. Take and verify the fresh Engine backup at the
+management freeze.
+
+For the known missing-OVF failure, use the saved `vm.conf` with
+`hosted-engine --vm-start --vm-conf=<file>` on an approved original HA host.
+First verify the replacement is powered off and prevented from restarting,
+the original VM is off, and the original Gluster lease is available. Then
+verify the original API and host and storage state before restoring normal
+HA and reopening management. Review and stage this fallback at the start
+of the window. The lab already exercised the launch and verified recovery.
+See the [oVirt hosted-Engine recovery command](https://www.ovirt.org/media/Hosted-Engine-4.3-deep-dive.pdf#page=58).
 
 ## Sources
 
