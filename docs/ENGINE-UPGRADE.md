@@ -871,22 +871,116 @@ for the hosted Engine, existing Gluster storage, and the management handoff.
 
 ## Production gate
 
-Official directory checks found `ovirt-engine-4.5.6-1.el8.noarch.rpm` in the
-CentOS 8 Stream vault and `ovirt-engine-4.5.6-1.el9.noarch.rpm` in the CentOS
-9 Stream virtualization SIG repository. Package presence is established;
-dependency resolution, signature checks, backup restore, and compatibility
-with the promoted VDSM build remain rehearsal gates.
+**Decision pending.** The December 6 read-only check found Engine 4.4.8.6 and
+Apache active at `ovirt-mgr.ecboces.org` (`10.11.0.150`). The Engine VM is
+healthy on north33. North34 and north36 report current standby records. All
+three run VDSM `4.40.80.6-1.el8` and hosted-engine HA `2.4.8-1.el8`. The
+original hosted storage uses the Gluster `engine` volume on north33, north34,
+and north36, with north36 as arbiter. Both peers reported connected from
+north33. The shared HA metadata also retains an old north35 entry with score
+zero and stale status. North35 is absent from the current Gluster peer list
+and brick inventory. Account for the stale entry before reusing that host.
 
-Before cutover, present the proven release sequence, measured management
-outage, old-host coexistence evidence, backup and rollback commands, and
-proposed maintenance window. The production cutover follows that review.
-Create a fresh backup for the window and verify it before changes.
+### Choose the production upgrade and return path
 
-The agreed topology keeps one self-hosted Engine managing the old and new
-clusters. Host enrollment and Gluster pool/volume creation are explicit
-operator steps. Moving production workloads and retiring the old cluster
-are outside this plan. Locate Engine HA on the new cluster only at the stage
-proven by the upgrade and storage rehearsal.
+Keep 4.5.6 on EL9 as the candidate. The lab restored the 4.4.8.6 backup into
+4.5.6 on EL9, tested EL8 and EL9 host coexistence, and tested native hosted
+Engine on separate Gluster storage using a 4.5.6 backup. The upstream
+self-hosted upgrade guide starts by updating 4.4 to its latest maintenance
+release. Select the documented upgrade sequence or explicitly accept the
+rehearsed backup/restore approach after validating the full hosted-Engine
+handoff. See the [oVirt self-hosted upgrade guide](https://www.ovirt.org/documentation/upgrade_guide/).
+
+Before scheduling the change, rehearse the selected sequence end to end with
+independent old and replacement hosted-Engine storage and one active Engine
+identity. Record the target host, storage domain, IP and DNS handling, exact
+commands, and how to return active management to the original hosted VM.
+Prove that the original HA agents, storage lease and VM can resume after the
+replacement is stopped and prevented from restarting. Establish a separate
+rollback procedure for any stage that changes the original HA host
+configuration or shared storage metadata. Preserve the original Engine VM,
+Gluster volume, and HA configuration through the rollback decision.
+
+### Define the production maintenance boundary
+
+1. Reserve up to **24 hours**, including rollback, for a management-only
+   outage. Existing workloads are expected to keep running. The outage clock
+   starts when Engine management is taken offline and ends when the restored
+   management service passes the acceptance checks. Set the rollback decision
+   deadline by subtracting the rehearsed rollback duration, verification time,
+   and a contingency allowance from the end of the approved window. The lab
+   measured 281.8 seconds for candidate HA failover and 78 seconds for the old
+   standalone guest's shutdown through verified cold start. Measure the full
+   cutover and return before setting the decision deadline or choosing a date.
+2. Verify direct access to the original hosts and out-of-band consoles. Record
+   authenticated inventory, running workload health, current CA, hosted-Engine
+   placement and standby scores, storage-domain status, and a fresh heal
+   summary. Pause administrative changes. Take a fresh consistent scope-all
+   backup at the management freeze, verify it, and confirm an off-host copy.
+3. In the approved window, place the original hosted Engine in global
+   maintenance, shut it down cleanly, and verify it is down before granting
+   its management identity to the replacement. Plan for interruption of the
+   portal, API, scheduling, and Engine-driven recovery. Keep workload and
+   storage checks independent of the Engine.
+4. Require authenticated portal and API access, expected CA and inventory,
+   healthy management of all three old hosts, active original storage
+   domains, and working replacement HA before accepting the cutover. Start
+   rollback for a failed check that cannot be recovered within the window,
+   or when the remaining window reaches the measured rollback reserve.
+5. To roll back before changes to the original HA configuration, shut down
+   the replacement and verify it cannot reclaim the identity or restart.
+   Return management addressing to the original hosted Engine and bring up
+   the original VM and HA using the rehearsed steps. Verify authenticated
+   management, host, storage, workload and standby health before reopening
+   administrative changes. Preserve both backups and logs.
+
+Keep the existing compatibility levels, workload placements, and production
+storage layout fixed through this window. New-host enrollment, Gluster pool
+creation, and workload migration have their own acceptance steps.
+
+### Record the handoff rehearsal timings
+
+| Checkpoint | Evidence to capture |
+| --- | --- |
+| Original Engine healthy | Authenticated baseline, hosted placement and standby state, and a running guest with an independent data witness. |
+| Management freeze | Timestamp when the original Engine goes offline, verified backup location, and proof the original VM and its HA agents cannot reclaim the management identity. |
+| Replacement acceptance | Timestamp when the replacement passes the management checks, with the original Engine still stopped and the workload witness intact. |
+| Rollback decision | Timestamp when the operator starts the return, then proof the replacement is stopped and cannot restart under the shared identity. |
+| Original Engine accepted again | Timestamp when the original Engine passes the management checks, the original hosted HA state is healthy, and the running workload still matches its data witness. |
+
+Use the elapsed time from the rollback decision through original-Engine
+acceptance to set the rollback reserve. Stop and investigate any workload
+interruption or overlapping management identities before proceeding.
+
+#### Prepared-image timing on north32
+
+`lab/time_engine_handoff.py` uses the previously restored, standalone
+4.4.8.6 VM and the existing two-agent 4.5.6 hosted Engine on lab Gluster.
+It verifies global maintenance and the absence of the hosted VM in libvirt
+on both HA hosts before starting 4.4.8.6. It confirms the standalone VM is
+fully powered off before releasing global maintenance to start 4.5.6. Each
+direction ends at authenticated API and workload acceptance. The 4.5.6 check
+also requires all five fixtures up, a healthy HA agent, a live standby agent,
+and the HA storage domain active. The workload check samples the same boot
+ID and persisted-file checksum from outside either Engine.
+
+| Direction | Previous Engine confirmed off | Acceptance complete |
+| --- | ---: | ---: |
+| 4.4.8.6 to hosted 4.5.6 | 8.2 seconds | 186.3 seconds |
+| Hosted 4.5.6 back to 4.4.8.6 | 16.6 seconds | 86.9 seconds |
+
+Times start at the shutdown request for 4.4.8.6 and at the start of global
+maintenance for the 4.5.6 return. Both directions passed. All seven workload
+observations matched. The isolated 4.4.8.6 guest is powered off again, and
+the 4.5.6 lab baseline passed after restoration. The receipt is
+`artifacts/engine-upgrade/20261206/handoff/handoff.json` in the local Sync
+workspace.
+
+These are timings for prepared Engine images on separate quarantine networks.
+The production rehearsal still needs a fresh backup and replacement deploy,
+the management address handoff, and reactivation of the original hosted
+Engine and its Gluster lease. Use that full-path measurement for the
+production rollback deadline.
 
 ## Sources
 
